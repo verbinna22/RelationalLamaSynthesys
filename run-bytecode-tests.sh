@@ -7,6 +7,9 @@ build_dir=$(mktemp -d "${TMPDIR:-/tmp}/lama-bytecode-tests.XXXXXXXX")
 trap 'rm -rf -- "$build_dir"' EXIT
 test_timeout=${TEST_TIMEOUT:-120s}
 command -v timeout >/dev/null || { echo 'Required command not found: timeout' >&2; exit 2; }
+if ! command -v ocamlfind >/dev/null; then #
+    eval "$(opam env --switch=ocanren-fresh --set-switch --shell=sh)" #
+fi #
 
 find . -path './.git' -prune -o -type f -name '*.bc' -print0 | LC_ALL=C sort -z > "$build_dir/files"
 mapfile -d '' -t bytecode_files < "$build_dir/files"
@@ -16,9 +19,10 @@ if (( ${#bytecode_files[@]} == 0 )); then
     exit 2
 fi
 
-ghc -v0 -O0 -outputdir "$build_dir" -o "$build_dir/run-bytecode-test" \
-    haskellInterpreter/SM.hs haskellInterpreter/BytecodeParser.hs \
-    haskellInterpreter/RunBytecodeTest.hs
+make -C ocaml RunBytecode #
+# ghc -v0 -O0 -outputdir "$build_dir" -o "$build_dir/run-bytecode-test" \ #
+#     haskellInterpreter/SM.hs haskellInterpreter/BytecodeParser.hs \ #
+#     haskellInterpreter/RunBytecodeTest.hs #
 
 passed_count=0
 failed_count=0
@@ -31,7 +35,7 @@ for bytecode_path in "${bytecode_files[@]}"; do
         failed_count=$((failed_count + 1))
         continue
     fi
-    if timeout -- "$test_timeout" "$build_dir/run-bytecode-test" "$bytecode_path" "$input_path" "$output_path"; then
+    if timeout -- "$test_timeout" ./ocaml/RunBytecode "$bytecode_path" "$input_path" "$output_path"; then # "$build_dir/run-bytecode-test"
         passed_count=$((passed_count + 1))
     else
         test_status=$?

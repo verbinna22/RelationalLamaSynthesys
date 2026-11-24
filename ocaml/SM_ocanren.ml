@@ -3739,7 +3739,7 @@ module Test =
       assert (answers = [42]);
       Printf.printf "run reconstructs input from output: OK\n%!"
 
-    let run_test =
+    let run_test () =
       List.iter (fun t -> t ()) tests_prj_exn;
       test_sm_prj_exn ();
       test_instruction_bytes ();
