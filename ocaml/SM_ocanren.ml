@@ -658,12 +658,12 @@ module SM = struct
          {operator == !(inj "/") & number == quotient |
           operator == !(inj "%") & number == remainder} &
          Word32.divmodo left right quotient remainder |
-         operator == !(inj "<") & Word32.lto left right boolean & b2i boolean number |
+         operator == !(inj "<") & Word32.signed_lto left right boolean & b2i boolean number |
          operator == !(inj "<=") & Std.Bool.noto boolean opposite &
-         Word32.gto left right opposite & b2i boolean number |
-         operator == !(inj ">") & Word32.gto left right boolean & b2i boolean number |
+         Word32.signed_gto left right opposite & b2i boolean number |
+         operator == !(inj ">") & Word32.signed_gto left right boolean & b2i boolean number |
          operator == !(inj ">=") & Std.Bool.noto boolean opposite &
-         Word32.lto left right opposite & b2i boolean number |
+         Word32.signed_lto left right opposite & b2i boolean number |
          operator == !(inj "==") & Word32.eqo left right boolean & b2i boolean number |
          operator == !(inj "!=") & Std.Bool.noto boolean opposite &
          Word32.eqo left right opposite & b2i boolean number |
@@ -2304,8 +2304,16 @@ module Test =
       check_binop "equality: different operands" "==" ~left:7 ~right:2 (SM.Right 0);
       check_binop "inequality: equal operands" "!=" ~left:7 ~right:7 (SM.Right 0);
       check_binop "inequality: different operands" "!=" ~left:7 ~right:2 (SM.Right 1);
-      check_binop "top bit does not make a word negative" ">" ~left:0x8000_0000 ~right:0x7fff_ffff (SM.Right 1);
-      check_binop "maximum is not below zero" "<" ~left:0xffff_ffff ~right:0 (SM.Right 0)
+      check_binop "minimum signed word is below maximum positive word" "<"
+        ~left:0x8000_0000 ~right:0x7fff_ffff (SM.Right 1);
+      check_binop "minus one is below zero" "<"
+        ~left:0xffff_ffff ~right:0 (SM.Right 1);
+      check_binop "negative six is below seven" "<" ~left:(-6) ~right:7 (SM.Right 1);
+      check_binop "negative six is at most seven" "<=" ~left:(-6) ~right:7 (SM.Right 1);
+      check_binop "negative six is not above seven" ">" ~left:(-6) ~right:7 (SM.Right 0);
+      check_binop "negative six is not at least seven" ">=" ~left:(-6) ~right:7 (SM.Right 0);
+      check_binop "negative seven is below negative six" "<"
+        ~left:(-7) ~right:(-6) (SM.Right 1)
 
     let test_binopBooleans () =
       check_binop "AND: both operands are zero" "&&" ~left:0 ~right:0 (SM.Right 0);
@@ -2350,7 +2358,8 @@ module Test =
       check_binopWords "equality recovers the other operand" [7] (fun right -> ocanren {
         SM.binopFunc !(inj "==") !(Word32.word 7) right (SM.Right !(Word32.word 1))
       });
-      check_binopWords "no unsigned word is less than zero" [] (fun left -> ocanren {
+      check_binopWords "negative candidate is less than zero" [0xffff_ffff] (fun left -> ocanren {
+        {left == !(Word32.word 0xffff_ffff) | left == !(Word32.word 0)} &
         SM.binopFunc !(inj "<") left !(Word32.word 0) (SM.Right !(Word32.word 1))
       });
       check_binopWords "AND with a nonzero operand is false only for zero" [0] (fun left -> ocanren {

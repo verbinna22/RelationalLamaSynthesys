@@ -83,12 +83,39 @@ let rec compare_bitso count left right less equal =
         left_bit == true & right_bit == false & less == false & equal == false}}
   }
 
+let rec signed_compare_bitso count left right less equal =
+  if count = 1 then ocanren {
+    fresh left_sign, right_sign in
+      left == [left_sign] & right == [right_sign] &
+      {left_sign == right_sign & less == false & equal == true |
+       left_sign == true & right_sign == false & less == true & equal == false |
+       left_sign == false & right_sign == true & less == false & equal == false}
+  }
+  else ocanren {
+    fresh left_bit, left_tail, right_bit, right_tail, higher_less, higher_equal in
+      left == left_bit :: left_tail &
+      right == right_bit :: right_tail &
+      signed_compare_bitso !(count - 1) left_tail right_tail higher_less higher_equal &
+      {higher_equal == false & less == higher_less & equal == false |
+       higher_equal == true &
+       {left_bit == right_bit & less == false & equal == true |
+        left_bit == false & right_bit == true & less == true & equal == false |
+        left_bit == true & right_bit == false & less == false & equal == false}}
+  }
+
 let lto left right less =
   ocanren {
     fresh equal in compare_bitso width left right less equal
   }
 
 let gto left right greater = lto right left greater
+
+let signed_lto left right less =
+  ocanren {
+    fresh equal in signed_compare_bitso width left right less equal
+  }
+
+let signed_gto left right greater = signed_lto right left greater
 
 let eqo left right equal =
   ocanren {
