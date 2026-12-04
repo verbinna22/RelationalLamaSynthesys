@@ -2,9 +2,10 @@ TOPFILE = Top
 OCAMLC = ocamlfind c
 OCAMLOPT = ocamlfind opt
 OCAMLDEP = ocamlfind dep
-SOURCES = Word32.ml Word32_tests.ml SM_ocanren.ml 
+SOURCES = Word32.ml Word32_tests.ml ProtoStd.ml SM_ocanren.ml
 RUN_SOURCES = Bytecode_parser.ml RunBytecode.ml
 TEST_MAIN = Top.ml
+X86_SOURCES = X86_ocanren.ml X86_tests.ml X86_top.ml
 CAMLP5 = -syntax camlp5o -package GT.syntax,GT.syntax.all,OCanren.syntax 
 PXFLAGS = $(CAMLP5)
 BFLAGS = -rectypes -g -package GT,OCanren 
@@ -12,10 +13,13 @@ OFLAGS = $(BFLAGS) -inline 10
 
 all:.depend $(TOPFILE)
 
-RunBytecode: Word32.cmx Word32_tests.cmx SM_ocanren.cmx Bytecode_parser.cmx RunBytecode.cmx
+RunBytecode: Word32.cmx Word32_tests.cmx ProtoStd.cmx SM_ocanren.cmx Bytecode_parser.cmx RunBytecode.cmx
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
-.depend: $(SOURCES) $(RUN_SOURCES) $(TEST_MAIN)
+X86: Word32.cmx ProtoStd.cmx $(X86_SOURCES:.ml=.cmx)
+	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
+
+.depend: $(SOURCES) $(RUN_SOURCES) $(TEST_MAIN) $(X86_SOURCES)
 	$(OCAMLDEP) $(PXFLAGS) *.ml > .depend
 
 $(TOPFILE): $(SOURCES:.ml=.cmx) $(TEST_MAIN:.ml=.cmx)
@@ -25,7 +29,7 @@ $(TOPFILE).byte: $(SOURCES:.ml=.cmo) $(TEST_MAIN:.ml=.cmo)
 	$(OCAMLC) -o $(TOPFILE).byte $(BFLAGS) $(LIBS) -linkpkg $^
 
 clean:
-	rm -Rf *.cmi *.cmo *.cmx *.annot *.o *.opt *.byte *~ .depend RunBytecode Top
+	rm -Rf *.cmi *.cmo *.cmx *.annot *.o *.opt *.byte *~ .depend RunBytecode Top X86
 
 -include .depend
 # generic rules

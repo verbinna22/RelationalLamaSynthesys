@@ -272,6 +272,50 @@ let test_division_backwards () =
     Word32.divmodo dividend (Word32.word 5) (Word32.word 3) (Word32.word 5));
   Printf.printf "Word32 inverse division: either operand and impossible remainder OK\n%!"
 
+let expect_signed_division description ~dividend ~divisor expected =
+  let number_prj = Reifier.fmap Word32.to_int Word32.prj_exn in
+  let actual = Stream.take @@ run q (fun answer -> ocanren {
+    fresh quotient, remainder in
+      Word32.signed_divmodo !(Word32.word dividend) !(Word32.word divisor) quotient remainder &
+      answer == Std.pair quotient remainder
+  }) (fun answer -> answer#reify (Std.Pair.prj_exn number_prj number_prj)) in
+  assert (actual = expected);
+  Printf.printf "Word32 signed division %s: OK\n%!" description
+
+let test_signed_division () =
+  expect_signed_division "positive / positive" ~dividend:7 ~divisor:3 [(2, 1)];
+  expect_signed_division "negative / positive" ~dividend:(-7) ~divisor:3
+    [(0xffff_fffe, 0xffff_ffff)];
+  expect_signed_division "positive / negative" ~dividend:7 ~divisor:(-3)
+    [(0xffff_fffe, 1)];
+  expect_signed_division "negative / negative" ~dividend:(-7) ~divisor:(-3)
+    [(2, 0xffff_ffff)];
+  expect_signed_division "zero dividend" ~dividend:0 ~divisor:(-3) [(0, 0)];
+  expect_signed_division "positive maximum / negative minimum"
+    ~dividend:0x7fff_ffff ~divisor:0x8000_0000 [(0, 0x7fff_ffff)];
+  expect_signed_division "negative minimum / negative minimum"
+    ~dividend:0x8000_0000 ~divisor:0x8000_0000 [(1, 0)];
+  expect_signed_division "minimum / -1 wraps modulo 2^32"
+    ~dividend:0x8000_0000 ~divisor:(-1) [(0x8000_0000, 0)];
+  expect_signed_division "zero divisor has no solution" ~dividend:(-7) ~divisor:0 []
+
+let test_signed_division_backwards () =
+  expect_words "signed division recovers a negative dividend" [0xffff_fff9]
+    (fun dividend -> ocanren {
+      {dividend == !(Word32.word (-8)) | dividend == !(Word32.word (-7)) |
+       dividend == !(Word32.word (-6))} &
+      Word32.signed_divmodo dividend !(Word32.word 3)
+        !(Word32.word (-2)) !(Word32.word (-1))
+    });
+  expect_words "signed division recovers a negative divisor" [0xffff_fffd]
+    (fun divisor -> ocanren {
+      {divisor == !(Word32.word (-4)) | divisor == !(Word32.word (-3)) |
+       divisor == !(Word32.word (-2))} &
+      Word32.signed_divmodo !(Word32.word 7) divisor
+        !(Word32.word (-2)) !(Word32.word 1)
+    });
+  Printf.printf "Word32 inverse signed division: negative operands OK\n%!"
+
 let test_invalid_widths () =
   List.iter (fun count ->
     let malformed = Std.list inj (List.init count (fun _ -> false)) in
@@ -297,13 +341,80 @@ let test_invalid_widths () =
       Word32.divmodo (Word32.word 0) (Word32.word 1) malformed remainder);
     expect_words "invalid remainder width" [] (fun quotient ->
       Word32.divmodo (Word32.word 0) (Word32.word 1) quotient malformed);
+    expect_words "signed invalid dividend width" [] (fun quotient ->
+      Word32.signed_divmodo malformed (Word32.word 1) quotient (Word32.word 0));
+    expect_words "signed invalid nonzero divisor width" [] (fun quotient ->
+      Word32.signed_divmodo (Word32.word 0) malformed_nonzero quotient (Word32.word 0));
+    expect_words "signed invalid quotient width" [] (fun remainder ->
+      Word32.signed_divmodo (Word32.word 0) (Word32.word 1) malformed remainder);
+    expect_words "signed invalid remainder width" [] (fun quotient ->
+      Word32.signed_divmodo (Word32.word 0) (Word32.word 1) quotient malformed);
     let naturals = Stream.take @@ run q (Word32.to_nato malformed)
       (fun answer -> answer#reify Std.Nat.reify) in
     assert (naturals = [])
   ) [0; 31; 33];
   Printf.printf "Word32 relations reject malformed widths: OK\n%!"
 
+let test_bitwise_operations () =
+  List.iter (fun (name, operation, left, right, expected) ->
+    expect_words name [expected] (operation (Word32.word left) (Word32.word right)))
+    [("and complementary bits", Word32.ando, 0xaaaa_aaaa, 0x5555_5555, 0);
+     ("and all bits", Word32.ando, 0xffff_ffff, 0x8000_0001, 0x8000_0001);
+     ("or complementary bits", Word32.oro, 0xaaaa_aaaa, 0x5555_5555, 0xffff_ffff);
+     ("or zero", Word32.oro, 0, 0x8000_0000, 0x8000_0000);
+     ("xor identical bits", Word32.xoro, 0xffff_ffff, 0xffff_ffff, 0);
+     ("xor high bit", Word32.xoro, 0xffff_ffff, 0x7fff_ffff, 0x8000_0000)];
+  Printf.printf "Word32 bitwise and/or/xor boundary cases: OK\n%!"
+
+let test_single_bit_shifts () =
+  List.iter (fun (name, operation, original, expected) ->
+    expect_words name [expected] (operation (Word32.word original)))
+    [("left shift zero", Word32.sal1o, 0, 0);
+     ("left shift drops sign bit", Word32.sal1o, 0x8000_0001, 2);
+     ("left shift all bits", Word32.sal1o, 0xffff_ffff, 0xffff_fffe);
+     ("arithmetic right shift zero", Word32.sar1o, 0, 0);
+     ("arithmetic right shift positive", Word32.sar1o, 0x7fff_ffff, 0x3fff_ffff);
+     ("arithmetic right shift minimum signed", Word32.sar1o, 0x8000_0000, 0xc000_0000);
+     ("arithmetic right shift minus one", Word32.sar1o, 0xffff_ffff, 0xffff_ffff)];
+  Printf.printf "Word32 one-bit shifts preserve signed and modular boundaries: OK\n%!"
+
+let test_single_bit_shifts_backwards () =
+  let chooseBits word = Std.List.mapo (fun bit same -> ocanren {
+    {bit == false | bit == true} & same == bit
+  }) word word in
+  expect_words "inverse left shift has two high-bit choices" [1; 0x8000_0001]
+    (fun original -> Word32.sal1o original (Word32.word 2) &&& chooseBits original);
+  expect_words "inverse arithmetic right shift has two low-bit choices" [0xffff_fffc; 0xffff_fffd]
+    (fun original -> Word32.sar1o original (Word32.word 0xffff_fffe) &&& chooseBits original);
+  Printf.printf "Word32 inverse shifts recover both discarded-bit choices: OK\n%!"
+
+let test_bitwise_operations_backwards () =
+  List.iter (fun (name, operation, right, result, expected) ->
+    expect_words name expected (fun left -> ocanren {
+      {left == !(Word32.word 0) | left == !(Word32.word 1) |
+       left == !(Word32.word 2) | left == !(Word32.word 3)} &
+      operation left !(Word32.word right) !(Word32.word result)
+    }))
+    [("inverse and within 0..3", Word32.ando, 1, 1, [1; 3]);
+     ("inverse or within 0..3", Word32.oro, 1, 3, [2; 3]);
+     ("inverse xor within 0..3", Word32.xoro, 1, 3, [2])];
+  Printf.printf "Word32 inverse bitwise operations select matching operands: OK\n%!"
+
+let test_replace_low_byte () =
+  List.iter (fun (original, replacement, expected) ->
+    expect_words "replace low byte" [expected]
+      (Word32.set_low_byteo (Word32.word original) (Word32.word replacement)))
+    [(0x1234_5678, 0xabcd_ef01, 0x1234_5601);
+     (0xffff_ffff, 0, 0xffff_ff00);
+     (0, 0xffff_ffff, 255)];
+  Printf.printf "Word32 byte replacement keeps upper bits and masks replacement: OK\n%!"
+
 let run_tests () =
+  test_bitwise_operations ();
+  test_single_bit_shifts ();
+  test_single_bit_shifts_backwards ();
+  test_bitwise_operations_backwards ();
+  test_replace_low_byte ();
   test_conversions ();
   test_reifiers ();
   test_nat ();
@@ -313,4 +424,6 @@ let run_tests () =
   test_comparisons_backwards ();
   test_division ();
   test_division_backwards ();
+  test_signed_division ();
+  test_signed_division_backwards ();
   test_invalid_widths ()

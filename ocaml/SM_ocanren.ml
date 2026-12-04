@@ -69,22 +69,7 @@ module Designation =
     
   end
 
-module ByteString = struct
-  @type t = string with show
-  @type logic = Word32.logic Std.List.logic with show
-
-  let inj (text : string) : Word32.injected Std.List.groundi =
-    Std.list (fun character -> Word32.word (Char.code character))
-      (List.of_seq (String.to_seq text))
-
-  let prj_exn =
-    Reifier.fmap
-      (fun words -> String.of_seq (List.to_seq
-        (List.map (fun word -> Char.chr (Word32.to_int word)) words)))
-      (Std.List.prj_exn Word32.prj_exn)
-
-  let reify = Std.List.reify Word32.reify
-end
+module ByteString = ProtoStd.ByteString
 
 module Value =
   struct
@@ -494,6 +479,7 @@ end
 
 module SM = struct
   @type ('message, 'value) sm_a =
+    ('message, 'value) ProtoStd.Result.result_a =
     | Left of 'message
     | Right of 'value
   with show, gmap
@@ -657,7 +643,7 @@ module SM = struct
          operator == !(inj "*") & Word32.mulo left right number |
          {operator == !(inj "/") & number == quotient |
           operator == !(inj "%") & number == remainder} &
-         Word32.divmodo left right quotient remainder |
+         Word32.signed_divmodo left right quotient remainder |
          operator == !(inj "<") & Word32.signed_lto left right boolean & b2i boolean number |
          operator == !(inj "<=") & Std.Bool.noto boolean opposite &
          Word32.signed_gto left right opposite & b2i boolean number |
@@ -691,27 +677,12 @@ module SM = struct
     }
 
   let lookupBinding keyEqual key bindings error result =
-    let matches binding same =
-      ocanren {
-        fresh boundKey, value in
-          binding == Std.pair boundKey value & keyEqual key boundKey same
-      }
-    in
     ocanren {
       fresh found, boundKey, value in
-        Std.List.lookupo matches bindings found &
+        Std.List.lookupo (ProtoStd.matchesBinding keyEqual key)
+          bindings found &
         {found == Some (Std.pair boundKey value) & result == Right value |
          found == None & result == throwSM_inj !(inj error)}
-    }
-
-  let rec insertBinding keyEqual key value bindings updatedBindings =
-    ocanren {
-      bindings == [] & updatedBindings == [(key, value)] |
-      fresh boundKey, previousValue, rest, updatedRest in
-        bindings == (boundKey, previousValue) :: rest &
-        {keyEqual key boundKey true & updatedBindings == (boundKey, value) :: rest |
-         keyEqual key boundKey false & updatedBindings == (boundKey, previousValue) :: updatedRest &
-         insertBinding keyEqual key value rest updatedRest}
     }
 
   let allocStore values state result =
@@ -724,7 +695,7 @@ module SM = struct
           (Config.Config (callStack, stack, globals, environment,
                           inputs, outputs, Store.Store updatedBindings, nextId)) &
         Word32.addo objectId !(Word32.word 1) nextId &
-        insertBinding Word32.eqo objectId values bindings updatedBindings
+        ProtoStd.insertBinding Word32.eqo objectId values bindings updatedBindings
     }
 
   let lookupStore objectId state result =
@@ -806,15 +777,15 @@ module SM = struct
         {designation == Designation.Global name &
          result == Right (Config.Config (callStack, stack, updatedGlobals, environment,
                                          inputs, outputs, store, nextId)) &
-         insertBinding Std.eqo name value globals updatedGlobals |
+         ProtoStd.insertBinding Std.eqo name value globals updatedGlobals |
          designation == Designation.Local index & environment == Loc.Loc (arguments, locals, closure) &
          result == Right (Config.Config (callStack, stack, globals, Loc.Loc (arguments, updatedLocals, closure),
                                          inputs, outputs, store, nextId)) &
-         insertBinding Word32.eqo index value locals updatedLocals |
+         ProtoStd.insertBinding Word32.eqo index value locals updatedLocals |
          designation == Designation.Arg index & environment == Loc.Loc (arguments, locals, closure) &
          result == Right (Config.Config (callStack, stack, globals, Loc.Loc (updatedArguments, locals, closure),
                                          inputs, outputs, store, nextId)) &
-         insertBinding Word32.eqo index value arguments updatedArguments |
+         ProtoStd.insertBinding Word32.eqo index value arguments updatedArguments |
          designation == Designation.Access index & currentClosureId state closureResult &
          {closureResult == Left message & result == Left message |
           closureResult == Right objectId & lookupStore objectId state storeResult &
@@ -1030,13 +1001,6 @@ module SM = struct
       ocanren { result == Right (Std.pair updatedState address) }
     in
     let error message = result === throwSM_inj (inj message) in
-    let bind outcome continuation =
-      ocanren {
-        fresh value, message in
-          outcome == Left message & result == Left message |
-          outcome == Right value & continuation value
-      }
-    in
     let stackOf source stack =
       ocanren {
         fresh frames, globals, environment, inputs, outputs, store, nextId in
@@ -1131,12 +1095,12 @@ module SM = struct
       let arithmetic taken remaining =
         Fresh.three (fun right left leftResult ->
           (ocanren { taken == [right; left] }) &&& toInt left leftResult &&&
-          bind leftResult (fun leftNumber ->
+          ProtoStd.bind result leftResult (fun leftNumber ->
             Fresh.one (fun rightResult ->
-              toInt right rightResult &&& bind rightResult (fun rightNumber ->
+              toInt right rightResult &&& ProtoStd.bind result rightResult (fun rightNumber ->
                 Fresh.one (fun computed ->
                   binopFunc operator leftNumber rightNumber computed &&&
-                  bind computed (fun number -> withStack (Std.List.cons (Value.int number) remaining)))))))
+                  ProtoStd.bind result computed (fun number -> withStack (Std.List.cons (Value.int number) remaining)))))))
       in
       conde [
         (operator === inj "==") &&& pop (Word32.word 2) "BINOP ==: stack underflow" equality;
@@ -1148,23 +1112,23 @@ module SM = struct
       pop (Word32.word 2) "ELEM: stack underflow" (fun taken remaining ->
         Fresh.three (fun indexValue container converted ->
           (ocanren { taken == [indexValue; container] }) &&& toInt indexValue converted &&&
-          bind converted (fun index ->
+          ProtoStd.bind result converted (fun index ->
             Fresh.one (fun identified ->
-              containerId container "ELEM" identified &&& bind identified (fun objectId ->
+              containerId container "ELEM" identified &&& ProtoStd.bind result identified (fun objectId ->
                 Fresh.one (fun found ->
-                  lookupStore objectId state found &&& bind found (fun fields ->
+                  lookupStore objectId state found &&& ProtoStd.bind result found (fun fields ->
                     Fresh.one (fun selected ->
                       safeIndex fields index "ELEM" selected &&&
-                      bind selected (fun value -> withStack (Std.List.cons value remaining))))))))))
+                      ProtoStd.bind result selected (fun value -> withStack (Std.List.cons value remaining))))))))))
     in
     let ld designation =
-      Fresh.one (fun found -> lookupDesignation state designation found &&& bind found pushValue)
+      Fresh.one (fun found -> lookupDesignation state designation found &&& ProtoStd.bind result found pushValue)
     in
     let st designation =
       pop (Word32.word 1) "ST: stack underflow" (fun taken remaining ->
         Fresh.two (fun value updated ->
           (ocanren { taken == [value] }) &&& updateDesignation state value designation updated &&&
-          bind updated (fun updatedState -> finishInstruction updatedState nextAddress)))
+          ProtoStd.bind result updated (fun updatedState -> finishInstruction updatedState nextAddress)))
     in
     let sta _ =
       pop (Word32.word 2) "STA: stack underflow" (fun taken remaining ->
@@ -1179,21 +1143,21 @@ module SM = struct
                 (remaining === Std.List.nil ()) &&& error "STA: stack underflow";
                 Fresh.three (fun container rest identified ->
                   (remaining === Std.List.cons container rest) &&&
-                  containerId container "STA" identified &&& bind identified (fun objectId ->
+                  containerId container "STA" identified &&& ProtoStd.bind result identified (fun objectId ->
                     let update replacement =
                       Fresh.one (fun found ->
-                        lookupStore objectId state found &&& bind found (fun fields ->
+                        lookupStore objectId state found &&& ProtoStd.bind result found (fun fields ->
                           Fresh.one (fun replaced ->
-                            replaceAtSM index replacement fields replaced &&& bind replaced (fun updatedFields ->
+                            replaceAtSM index replacement fields replaced &&& ProtoStd.bind result replaced (fun updatedFields ->
                               Fresh.one (fun updated ->
-                                updateStore objectId updatedFields state updated &&& bind updated (fun allocatedState ->
+                                updateStore objectId updatedFields state updated &&& ProtoStd.bind result updated (fun allocatedState ->
                                   Fresh.one (fun updatedState ->
                                     setStack allocatedState (Std.List.cons value rest) updatedState &&&
                                     finishInstruction updatedState nextAddress)))))))
                     in
                     conde [
                       (container === Value.string objectId) &&& Fresh.one (fun converted ->
-                        toInt value converted &&& bind converted (fun number -> update (Value.int number)));
+                        toInt value converted &&& ProtoStd.bind result converted (fun number -> update (Value.int number)));
                       Fresh.one (fun name ->
                         (ocanren { container == Value.Array objectId | container == Value.Sexp (name, objectId) }) &&&
                         update value)
@@ -1202,13 +1166,13 @@ module SM = struct
           ]))
     in
     let jmp target =
-      Fresh.one (fun jumped -> jumpTo program target jumped &&& bind jumped (finishInstruction state))
+      Fresh.one (fun jumped -> jumpTo program target jumped &&& ProtoStd.bind result jumped (finishInstruction state))
     in
     let cjmp condition target =
       pop (Word32.word 1) "CJMP: stack underflow" (fun taken remaining ->
         Fresh.two (fun value converted ->
           (ocanren { taken == [value] }) &&& toInt value converted &&&
-          bind converted (fun number ->
+          ProtoStd.bind result converted (fun number ->
             Fresh.one (fun takeJump ->
               conde [
                 (condition === inj "z") &&& Word32.eqo number (Word32.word 0) takeJump;
@@ -1218,7 +1182,7 @@ module SM = struct
               ] &&& conde [
                 (takeJump === inj false) &&& withStack remaining;
                 (takeJump === inj true) &&& Fresh.one (fun jumped ->
-                  jumpTo program target jumped &&& bind jumped (fun address ->
+                  jumpTo program target jumped &&& ProtoStd.bind result jumped (fun address ->
                     Fresh.one (fun updated -> setStack state remaining updated &&& finishInstruction updated address)))
               ]))))
     in
@@ -1246,7 +1210,7 @@ module SM = struct
               conde [
                 (sameName === inj false) &&& booleanResult (inj false) remaining;
                 (sameName === inj true) &&& Fresh.one (fun found ->
-                  lookupStore objectId state found &&& bind found (fun fields ->
+                  lookupStore objectId state found &&& ProtoStd.bind result found (fun fields ->
                     Fresh.two (fun length sameLength ->
                       Prog.listLength fields length &&& Word32.eqo length count sameLength &&&
                       booleanResult sameLength remaining)))
@@ -1261,7 +1225,7 @@ module SM = struct
             booleanResult (inj false) remaining;
             Fresh.two (fun objectId found ->
               (value === Value.array objectId) &&& lookupStore objectId state found &&&
-              bind found (fun fields ->
+              ProtoStd.bind result found (fun fields ->
                 Fresh.two (fun length sameLength ->
                   Prog.listLength fields length &&& Word32.eqo length count sameLength &&&
                   booleanResult sameLength remaining)))
@@ -1287,9 +1251,9 @@ module SM = struct
               (bothStrings === inj false) &&& booleanResult (inj false) remaining;
               (bothStrings === inj true) &&& Fresh.three (fun firstId secondId firstResult ->
                 (first === Value.string firstId) &&& (second === Value.string secondId) &&&
-                lookupStore firstId state firstResult &&& bind firstResult (fun firstFields ->
+                lookupStore firstId state firstResult &&& ProtoStd.bind result firstResult (fun firstFields ->
                   Fresh.one (fun secondResult ->
-                    lookupStore secondId state secondResult &&& bind secondResult (fun secondFields ->
+                    lookupStore secondId state secondResult &&& ProtoStd.bind result secondResult (fun secondFields ->
                       Fresh.one (fun same ->
                         Std.eqo firstFields secondFields same &&& booleanResult same remaining)))))
             ]))
@@ -1311,7 +1275,7 @@ module SM = struct
     let installCall entryAddress arguments callerStack closure isTail =
       Fresh.one (fun jumpResult ->
         jumpTo program entryAddress jumpResult &&&
-        bind jumpResult (fun bodyAddress ->
+        ProtoStd.bind result jumpResult (fun bodyAddress ->
           ocanren {
             fresh argumentBindings, callStack, stack, globals, environment, inputs,
                   outputs, objects, nextId, updatedFrames, updatedState in
@@ -1330,7 +1294,7 @@ module SM = struct
       let runBuiltin source address =
         Fresh.one (fun builtinResult ->
           builtin program functionName arguments source builtinResult &&&
-          bind builtinResult (fun calledState -> finishInstruction calledState address))
+          ProtoStd.bind result builtinResult (fun calledState -> finishInstruction calledState address))
       in
       Fresh.one (fun poppedState ->
         setStack state callerStack poppedState &&&
@@ -1339,7 +1303,7 @@ module SM = struct
           (isTail === inj true) &&&
           Fresh.one (fun returnResult ->
             returnFromCall program poppedState returnResult &&&
-            bind returnResult (fun returned ->
+            ProtoStd.bind result returnResult (fun returned ->
               ocanren {
                 fresh returnedState, returnAddress in
                   returned == Std.pair returnedState returnAddress &
@@ -1358,7 +1322,7 @@ module SM = struct
               remaining == callable :: callerStack &
               {callable == Value.Closure (entryAddress, closureId) &
                lookupStore closureId state closureResult &
-               bind closureResult !(fun capturedValues ->
+               ProtoStd.bind result closureResult !(fun capturedValues ->
                  installCall entryAddress arguments callerStack (Std.Option.some closureId) isTail) |
                callable == Value.Builtin functionName &
                invokeBuiltin functionName arguments callerStack isTail |
@@ -1371,7 +1335,7 @@ module SM = struct
     let handleClosure entryAddress designations =
       Fresh.one (fun captureResult ->
         mapM (capture state) designations captureResult &&&
-        bind captureResult (fun capturedValues ->
+        ProtoStd.bind result captureResult (fun capturedValues ->
           ocanren {
             fresh allocated, closureId, allocatedState, callStack, stack, globals,
                   environment, inputs, outputs, objects, nextId, updatedState in
@@ -2283,9 +2247,15 @@ module Test =
       check_binop "multiplication: 6 * 7 = 42" "*" ~left:6 ~right:7 (SM.Right 42);
       check_binop "multiplication discards overflow" "*" ~left:0x8000_0000 ~right:2 (SM.Right 0);
       check_binop "division: 17 / 5 = 3" "/" ~left:17 ~right:5 (SM.Right 3);
-      check_binop "division is unsigned" "/" ~left:0xffff_ffff ~right:2 (SM.Right 0x7fff_ffff);
+      check_binop "division truncates -7 / 3 toward zero" "/" ~left:(-7) ~right:3
+        (SM.Right 0xffff_fffe);
+      check_binop "division truncates 7 / -3 toward zero" "/" ~left:7 ~right:(-3)
+        (SM.Right 0xffff_fffe);
       check_binop "remainder: 17 % 5 = 2" "%" ~left:17 ~right:5 (SM.Right 2);
-      check_binop "remainder is unsigned" "%" ~left:0xffff_ffff ~right:0x8000_0000 (SM.Right 0x7fff_ffff)
+      check_binop "remainder keeps the negative dividend's sign" "%" ~left:(-7) ~right:3
+        (SM.Right 0xffff_ffff);
+      check_binop "remainder keeps the positive dividend's sign" "%" ~left:7 ~right:(-3)
+        (SM.Right 1)
 
     let test_binopComparisons () =
       check_binop "less than: smaller operand" "<" ~left:2 ~right:7 (SM.Right 1);
@@ -2352,7 +2322,15 @@ module Test =
       check_binopWords "recover every dividend: ? / 5 = 3" [15; 16; 17; 18; 19] (fun left -> ocanren {
         SM.binopFunc !(inj "/") left !(Word32.word 5) (SM.Right !(Word32.word 3))
       });
-      check_binopWords "recover divisors with remainder two: 17 % ? = 2" [3; 5; 15] (fun right -> ocanren {
+      check_binopWords "recover negative dividend: ? / 3 = -2" [0xffff_fff8; 0xffff_fff9; 0xffff_fffa]
+        (fun left -> ocanren {
+          {left == !(Word32.word (-9)) | left == !(Word32.word (-8)) |
+           left == !(Word32.word (-7)) | left == !(Word32.word (-6)) |
+           left == !(Word32.word (-5))} &
+          SM.binopFunc !(inj "/") left !(Word32.word 3) (SM.Right !(Word32.word (-2)))
+        });
+      check_binopWords "recover all signed divisors: 17 % ? = 2"
+        [3; 5; 15; 0xffff_fff1; 0xffff_fffb; 0xffff_fffd] (fun right -> ocanren {
         SM.binopFunc !(inj "%") !(Word32.word 17) right (SM.Right !(Word32.word 2))
       });
       check_binopWords "equality recovers the other operand" [7] (fun right -> ocanren {
@@ -3748,7 +3726,26 @@ module Test =
       assert (answers = [42]);
       Printf.printf "run reconstructs input from output: OK\n%!"
 
+    let test_protoStdBind_sm () =
+      let answers sourceGoal = Stream.take @@ run q
+        (fun target ->
+          let continue value = ocanren { target == SM.Right (Value.Int value) } in
+          ocanren {
+            fresh source in
+              sourceGoal source &
+              ProtoStd.bind target source continue
+          })
+        (fun answer -> answer#reify (SM.prj_exn Value.prj_exn)) in
+      assert (answers (fun source -> ocanren {
+        source == SM.Right !(Word32.word 7)
+      }) = [SM.Right (Value.Int 7)]);
+      assert (answers (fun source -> ocanren {
+        source == SM.Left !(inj "bind error")
+      }) = [SM.Left "bind error"]);
+      Printf.printf "ProtoStd.bind handles SM success and error: OK\n%!"
+
     let run_test () =
+      test_protoStdBind_sm ();
       List.iter (fun t -> t ()) tests_prj_exn;
       test_sm_prj_exn ();
       test_instruction_bytes ();
