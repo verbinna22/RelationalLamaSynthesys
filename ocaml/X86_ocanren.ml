@@ -297,15 +297,11 @@ let evalCond suffix flags result =
        result == false & unknownSuffix}
   }
 
-let noOpBuiltins names =
-  names === Std.list ProtoStd.ByteString.inj
-    ["__gc_init"; "set_args"; "Lbinoperror"; "Lbinoperror2"]
+let noOpBuiltinNames =
+  ["__gc_init"; "set_args"; "Lbinoperror"; "Lbinoperror2"]
 
-let builtinSymbols symbols =
-  let fixedSymbols = Std.list
-    (fun (symbol, builtin) ->
-      Std.pair (inj symbol) (ProtoStd.ByteString.inj builtin))
-    [("Lread", "read"); ("Lwrite", "write"); ("Llength", "length");
+let fixedBuiltinSymbols =
+  [("Lread", "read"); ("Lwrite", "write"); ("Llength", "length");
      ("Btag", ".tag"); ("failure", "failure");
      ("Bstring", ".string"); ("Lstring", "string"); ("Belem", ".elem");
      ("Bsexp", ".sexp"); ("Barray", ".array"); ("Bclosure", ".closure");
@@ -316,10 +312,22 @@ let builtinSymbols symbols =
      ("Bsexp_tag_patt", ".sexp_tag_patt");
      ("Bclosure_tag_patt", ".closure_tag_patt");
      ("Bsta", ".sta"); ("Lfailure", "failure");
-     ("Bmatch_failure", ".match_failure")] in
+     ("Bmatch_failure", ".match_failure")]
+
+let builtinSymbolEntries =
+  fixedBuiltinSymbols @ List.map (fun name -> name, name) noOpBuiltinNames
+
+let noOpBuiltins names =
+  names === Std.list ProtoStd.ByteString.inj noOpBuiltinNames
+
+let builtinSymbols symbols =
+  let fixedSymbols = Std.list
+    (fun (symbol, builtin) ->
+      Std.pair (inj symbol) (ProtoStd.ByteString.inj builtin))
+    fixedBuiltinSymbols in
   let noOpSymbols = Std.list
     (fun name -> Std.pair (inj name) (ProtoStd.ByteString.inj name))
-    ["__gc_init"; "set_args"; "Lbinoperror"; "Lbinoperror2"] in
+    noOpBuiltinNames in
   ocanren {
     Std.List.appendo !(fixedSymbols) !(noOpSymbols) symbols
   }

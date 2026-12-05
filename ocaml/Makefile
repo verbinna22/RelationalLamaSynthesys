@@ -6,6 +6,7 @@ SOURCES = Word32.ml Word32_tests.ml ProtoStd.ml SM_ocanren.ml
 RUN_SOURCES = Bytecode_parser.ml RunBytecode.ml
 TEST_MAIN = Top.ml
 X86_SOURCES = X86_ocanren.ml X86_tests.ml X86_top.ml
+ASSEMBLY_SOURCES = Assembly_parser.ml RunAssembly.ml
 CAMLP5 = -syntax camlp5o -package GT.syntax,GT.syntax.all,OCanren.syntax 
 PXFLAGS = $(CAMLP5)
 BFLAGS = -rectypes -g -package GT,OCanren 
@@ -19,7 +20,10 @@ RunBytecode: Word32.cmx Word32_tests.cmx ProtoStd.cmx SM_ocanren.cmx Bytecode_pa
 X86: Word32.cmx ProtoStd.cmx $(X86_SOURCES:.ml=.cmx)
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
-.depend: $(SOURCES) $(RUN_SOURCES) $(TEST_MAIN) $(X86_SOURCES)
+RunAssembly: Word32.cmx ProtoStd.cmx X86_ocanren.cmx Assembly_parser.cmx RunAssembly.cmx
+	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
+
+.depend: Makefile $(SOURCES) $(RUN_SOURCES) $(TEST_MAIN) $(X86_SOURCES) $(ASSEMBLY_SOURCES)
 	$(OCAMLDEP) $(PXFLAGS) *.ml > .depend
 
 $(TOPFILE): $(SOURCES:.ml=.cmx) $(TEST_MAIN:.ml=.cmx)
@@ -29,7 +33,7 @@ $(TOPFILE).byte: $(SOURCES:.ml=.cmo) $(TEST_MAIN:.ml=.cmo)
 	$(OCAMLC) -o $(TOPFILE).byte $(BFLAGS) $(LIBS) -linkpkg $^
 
 clean:
-	rm -Rf *.cmi *.cmo *.cmx *.annot *.o *.opt *.byte *~ .depend RunBytecode Top X86
+	rm -Rf *.cmi *.cmo *.cmx *.annot *.o *.opt *.byte *~ .depend RunBytecode Top X86 RunAssembly
 
 -include .depend
 # generic rules
