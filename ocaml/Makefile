@@ -5,7 +5,7 @@ OCAMLDEP = ocamlfind dep
 SOURCES = Word32.ml Word32_tests.ml ProtoStd.ml SM_ocanren.ml
 RUN_SOURCES = Bytecode_parser.ml RunBytecode.ml
 TEST_MAIN = Top.ml
-X86_SOURCES = X86_ocanren.ml X86_tests.ml X86_top.ml
+X86_SOURCES = X86_ocanren.ml StateEquivalence.ml X86_tests.ml StateEquivalence_tests.ml X86_top.ml
 ASSEMBLY_SOURCES = Assembly_parser.ml RunAssembly.ml
 CAMLP5 = -syntax camlp5o -package GT.syntax,GT.syntax.all,OCanren.syntax 
 PXFLAGS = $(CAMLP5)
@@ -17,7 +17,7 @@ all:.depend $(TOPFILE)
 RunBytecode: Word32.cmx Word32_tests.cmx ProtoStd.cmx SM_ocanren.cmx Bytecode_parser.cmx RunBytecode.cmx
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
-X86: Word32.cmx ProtoStd.cmx $(X86_SOURCES:.ml=.cmx)
+X86: Word32.cmx Word32_tests.cmx ProtoStd.cmx SM_ocanren.cmx $(X86_SOURCES:.ml=.cmx)
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
 RunAssembly: Word32.cmx ProtoStd.cmx X86_ocanren.cmx Assembly_parser.cmx RunAssembly.cmx
