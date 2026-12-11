@@ -34,18 +34,18 @@ let test_register_lists () =
   report "argumentRegisters and operandRegisters"
 
 let test_x86WordSize () =
-  assert (word_answers Equivalence.x86WordSize = [4]);
+  assert (word_answers Equivalence.x86WordSize = [8]);
   report "x86WordSize"
 
 let test_advanceStackPointer () =
-  assert (word_answers (Equivalence.advanceStackPointer (word 100) (word 3)) = [112]);
+  assert (word_answers (Equivalence.advanceStackPointer (word 100) (word 3)) = [124]);
   assert (word_answers (fun pointer ->
-    Equivalence.advanceStackPointer pointer (word 3) (word 112)) = [100]);
+    Equivalence.advanceStackPointer pointer (word 3) (word 124)) = [100]);
   report "advanceStackPointer"
 
 let test_savedSP () =
-  assert (word_answers (Equivalence.savedSP (word 100)) = [108]);
-  assert (word_answers (Equivalence.savedSP (word 0xffff_fffc)) = [4]);
+  assert (word_answers (Equivalence.savedSP (word 100)) = [116]);
+  assert (word_answers (Equivalence.savedSP (word 0xffff_fffc)) = [12]);
   report "savedSP"
 
 let test_stackArgumentAddresses () =
@@ -55,22 +55,22 @@ let test_stackArgumentAddresses () =
       Std.List.lengtho addresses (Std.nat 3))
     (fun answer -> List.map Word32.to_int
       (answer#reify (Std.List.prj_exn Word32.prj_exn))) in
-  assert (firstThree 100 = [[108; 112; 116]]);
-  assert (firstThree 0xffff_fffc = [[4; 8; 12]]);
+  assert (firstThree 100 = [[116; 124; 132]]);
+  assert (firstThree 0xffff_fffc = [[12; 20; 28]]);
   report "stackArgumentAddresses"
 
 let test_stackArgumentAddresses_reverse () =
   assert (word_answers (fun frameBase ->
     Equivalence.stackArgumentAddresses frameBase
-      (Std.list word [108; 112; 116])) = [100]);
+      (Std.list word [116; 124; 132])) = [100]);
   assert (not (succeeds (Equivalence.stackArgumentAddresses
-    (word 100) (Std.list word [108; 116]))));
+    (word 100) (Std.list word [116; 132]))));
   report "stackArgumentAddresses reverse and invalid sequence"
 
 let test_frameSlotAddress () =
-  assert (word_answers (Equivalence.frameSlotAddress (word 100) (word 2)) = [88]);
+  assert (word_answers (Equivalence.frameSlotAddress (word 100) (word 2)) = [76]);
   assert (word_answers (Equivalence.frameSlotAddress (word 0) (word 0)) =
-    [0xffff_fffc]);
+    [0xffff_fff8]);
   report "frameSlotAddress"
 
 let test_operandSpillAddresses () =
@@ -80,9 +80,9 @@ let test_operandSpillAddresses () =
       Std.List.lengtho addresses (Std.nat 3))
     (fun answer -> List.map Word32.to_int
       (answer#reify (Std.List.prj_exn Word32.prj_exn))) in
-  assert (actual = [[88; 84; 80]]);
+  assert (actual = [[76; 68; 60]]);
   assert (not (succeeds (Equivalence.operandSpillAddresses
-    (word 100) (word 2) (Std.list word [88; 80]))));
+    (word 100) (word 2) (Std.list word [76; 60]))));
   report "operandSpillAddresses"
 
 let test_callPaddingWords () =
@@ -332,13 +332,13 @@ let local_value_pair frameBase localIndex cells =
     (fun answer -> answer#reify (Std.Option.prj_exn value_word_pair))
 
 let test_localValuePair () =
-  assert (local_value_pair 100 2 [(92, 1); (88, 15)] =
+  assert (local_value_pair 100 2 [(92, 1); (76, 15)] =
     [Some (SM.Value.Empty, 15)]);
   assert (local_value_pair 100 2 [(92, 1)] = [None]);
   report "localValuePair"
 
 let test_localValuePair_recovers_base () =
-  let state = x86_state [] [(88, 15)] (empty_list ()) (empty_list ()) in
+  let state = x86_state [] [(76, 15)] (empty_list ()) (empty_list ()) in
   let actual = word_answers (fun base -> Equivalence.localValuePair base state
     (Std.pair (word 2) (SM.Value.empty ()))
     (Std.Option.some (Std.pair (SM.Value.empty ()) (word 15)))) in
@@ -359,7 +359,7 @@ let test_restoreSavedRegister () =
     (Equivalence.restoreSavedRegister state (inj R10))
     (fun answer -> answer#reify X86.State.prj_exn) in
   let expected = X86.State.State (
-    [(RSP, 104); (R10, 77); (RAX, 9)],
+    [(RSP, 108); (R10, 77); (RAX, 9)],
     X86.Stack.Stack [(96, 33); (104, 44)], [(8, 19)], [1], [2],
     [(20, X86.MemObject.MemArray [3])],
     24, X86.Flags.Flags (true, false, true, false)) in
@@ -394,7 +394,7 @@ let test_restoreX86CallerRegistersAndStack_skips_arguments () =
   let open X86.Register in
   let state = x86_state [(RSP, 100); (RAX, 9)]
     [(100, 11); (104, 22); (108, 33)] (empty_list ()) (empty_list ()) in
-  let expected = X86.State.State ([(RSP, 108); (RAX, 9)],
+  let expected = X86.State.State ([(RSP, 116); (RAX, 9)],
     X86.Stack.Stack [(100, 11); (104, 22); (108, 33)], [], [1], [2], [], 24,
     X86.Flags.Flags (false, false, false, false)) in
   assert (restore_x86_caller ~arguments:7 [] [] state = [expected]);
@@ -413,16 +413,16 @@ let test_restoreX86CallerRegistersAndStack_reverse_order () =
   let flags = X86.Flags.flags (inj true) (inj false) (inj true) (inj false) in
   let state = x86_state ~flags
     [(RSP, 100); (RAX, 9); (R10, 0); (RSI, 0); (RDI, 0)]
-    [(100, 77); (104, 30); (108, 20); (112, 10); (116, 88)]
+    [(100, 77); (108, 30); (116, 20); (124, 10); (132, 88)]
     globals memory in
   let expected = X86.State.State (
-    [(RSP, 116); (RAX, 9); (R10, 30); (RSI, 20); (RDI, 10)],
-    X86.Stack.Stack [(100, 77); (116, 88)], [(8, 19)], [1], [2],
+    [(RSP, 132); (RAX, 9); (R10, 30); (RSI, 20); (RDI, 10)],
+    X86.Stack.Stack [(100, 77); (132, 88)], [(8, 19)], [1], [2],
     [(20, X86.MemObject.MemArray [3])], 24,
     X86.Flags.Flags (true, false, true, false)) in
   assert (restore_x86_caller [frame] instructions state = [expected]);
   let missingCell = x86_state [(RSP, 100)]
-    [(100, 77); (104, 30); (112, 10)] (empty_list ()) (empty_list ()) in
+    [(100, 77); (108, 30); (124, 10)] (empty_list ()) (empty_list ()) in
   assert (restore_x86_caller [frame] instructions missingCell = []);
   report "restoreX86CallerRegistersAndStack reverse register order"
 
@@ -472,10 +472,10 @@ let test_returnX86BeforePrologue_restores_saved_registers () =
   let frame = saved_register_frame 2 0 (Std.Option.none ()) [] in
   let instructions = [SM.Insn.cONST (word 0); SM.Insn.cALLC (word 0)] in
   let state = x86_state [(RSP, 88); (RBP, 100); (RAX, 9)]
-    [(88, 123); (96, 99); (100, 30); (104, 20); (108, 10)]
+    [(88, 123); (96, 99); (104, 30); (112, 20); (120, 10)]
     (empty_list ()) (empty_list ()) in
   let expected = X86.State.State (
-    [(RSP, 112); (RBP, 100); (RAX, 9); (R10, 30); (RSI, 20); (RDI, 10)],
+    [(RSP, 128); (RBP, 100); (RAX, 9); (R10, 30); (RSI, 20); (RDI, 10)],
     X86.Stack.Stack [(96, 99)], [], [1], [2], [], 24,
     X86.Flags.Flags (false, false, false, false)) in
   assert (return_x86_before_prologue [frame] instructions state =
@@ -500,7 +500,7 @@ let test_returnX86ToCaller_restores_base () =
   let state = x86_state [(RBP, 0xffff_fffc); (RAX, 9)]
     [(0xffff_fffc, 100); (20, 77)] (empty_list ()) (empty_list ()) in
   let expected = X86.State.State (
-    [(RBP, 100); (RAX, 9); (RSP, 4)],
+    [(RBP, 100); (RAX, 9); (RSP, 12)],
     X86.Stack.Stack [(0xffff_fffc, 100); (20, 77)],
     [], [1], [2], [], 24,
     X86.Flags.Flags (false, false, false, false)) in
@@ -512,11 +512,11 @@ let test_returnX86ToCaller_restores_saved_registers () =
   let frame = saved_register_frame 2 0 (Std.Option.none ()) [] in
   let instructions = [SM.Insn.cONST (word 0); SM.Insn.cALLC (word 0)] in
   let state = x86_state [(RBP, 100); (RSP, 88); (RAX, 9)]
-    [(100, 200); (108, 99); (112, 30); (116, 20); (120, 10)]
+    [(100, 200); (116, 99); (124, 30); (132, 20); (140, 10)]
     (empty_list ()) (empty_list ()) in
   let expected = X86.State.State (
-    [(RBP, 200); (RSP, 124); (RAX, 9); (R10, 30); (RSI, 20); (RDI, 10)],
-    X86.Stack.Stack [(100, 200); (108, 99)], [], [1], [2], [], 24,
+    [(RBP, 200); (RSP, 148); (RAX, 9); (R10, 30); (RSI, 20); (RDI, 10)],
+    X86.Stack.Stack [(100, 200); (116, 99)], [], [1], [2], [], 24,
     X86.Flags.Flags (false, false, false, false)) in
   assert (return_x86_to_caller [frame] instructions state = [Some expected]);
   report "returnX86ToCaller restores saved registers after padding"
@@ -765,9 +765,9 @@ let test_checkArgs_stack_spills () =
   let registers = [X86.Register.RDI, 3; X86.Register.RSI, 5;
     X86.Register.RDX, 7; X86.Register.RCX, 9;
     X86.Register.R8, 11; X86.Register.R9, 13; X86.Register.RBP, 100] in
-  assert (check_args values registers [(108, 15); (112, 17)] [] [] =
+  assert (check_args values registers [(116, 15); (124, 17)] [] [] =
     [Some ([], [])]);
-  assert (check_args values registers [(108, 15); (112, 19)] [] [] = [None]);
+  assert (check_args values registers [(116, 15); (124, 19)] [] [] = [None]);
   report "checkArgs stack argument addresses and order"
 
 let test_checkArgs_missing_stack_location () =
@@ -777,7 +777,7 @@ let test_checkArgs_missing_stack_location () =
     X86.Register.R8, 11; X86.Register.R9, 13] in
   assert (check_args values (registers @ [X86.Register.RBP, 100]) [] [] [] =
     [None]);
-  assert (check_args values registers [(108, 15)] [] [] = [None]);
+  assert (check_args values registers [(116, 15)] [] [] = [None]);
   report "checkArgs missing stack cell or RBP"
 
 let check_closure ?(mapping = address_mapping [] []) closure store registers memory =
@@ -918,9 +918,9 @@ let test_checkStack_spills_after_locals () =
     X86.Register.R12, 7; X86.Register.R13, 9;
     X86.Register.R14, 11; X86.Register.RBP, 100] in
   assert (check_stack ~localCount:2 values registers
-    [(88, 13); (84, 15)] [] [] = [Some ([], [])]);
+    [(76, 13); (68, 15)] [] [] = [Some ([], [])]);
   assert (check_stack ~localCount:2 values registers
-    [(88, 15); (84, 13)] [] [] = [None]);
+    [(76, 15); (68, 13)] [] [] = [None]);
   report "checkStack reads spills below local slots"
 
 let test_checkStack_missing_spill_location () =
@@ -931,7 +931,7 @@ let test_checkStack_missing_spill_location () =
     X86.Register.R14, 11] in
   assert (check_stack values (registers @ [X86.Register.RBP, 100])
     [] [] [] = [None]);
-  assert (check_stack values registers [(96, 13)] [] [] = [None]);
+  assert (check_stack values registers [(92, 13)] [] [] = [None]);
   report "checkStack requires used spill cells and RBP"
 
 let test_checkStack_shared_register_and_spill () =
@@ -942,7 +942,7 @@ let test_checkStack_shared_register_and_spill () =
   let registers = [X86.Register.R10, 20; X86.Register.R11, 5;
     X86.Register.R12, 7; X86.Register.R13, 9;
     X86.Register.R14, 11; X86.Register.RBP, 100] in
-  assert (check_stack (List.rev bottomFirst) registers [(96, 20)]
+  assert (check_stack (List.rev bottomFirst) registers [(92, 20)]
     [(4, [])] [(20, X86.MemObject.memArray (empty_list ()))] =
     [Some ([(4, 20)], [(20, 4)])]);
   report "checkStack shares heap reference between register and spill"
@@ -999,7 +999,7 @@ let test_checkStackFrame_shared_identity () =
     X86.Register.R15, 20; X86.Register.R10, 20] in
   assert (check_stack_frame ~hasFrame:true ~closure:(Some 4)
     [(0, value)] [(0, value)] [value] registers
-    [(100, 104); (96, 20)] [(4, [SM.Value.int (word 7)])]
+    [(100, 104); (92, 20)] [(4, [SM.Value.int (word 7)])]
     [(20, object_)] = [Some ([(4, 20)], [(20, 4)])]);
   report "checkStackFrame shares closure identity across all checks"
 
@@ -1010,7 +1010,7 @@ let test_checkStackFrame_late_conflicts () =
     X86.Register.R15, 20; X86.Register.R10, 20] in
   let compare registers = check_stack_frame ~hasFrame:true ~closure:(Some 4)
     [(0, value)] [(0, value)] [value] registers
-    [(100, 104); (96, 20)] [(4, [SM.Value.int (word 7)])]
+    [(100, 104); (92, 20)] [(4, [SM.Value.int (word 7)])]
     [(20, object_); (22, object_)] in
   assert (compare (List.map (fun (register, value) ->
     register, if register = X86.Register.R15 then 22 else value)
@@ -1053,10 +1053,10 @@ let test_equalFrames_threads_mapping () =
     (Std.Option.none ()) in
   let caller = empty_frame_environment () in
   let frame = SM.Frame.frame (word 1) caller (Std.list Fun.id [value]) in
-  let cells = [(0xffff_fff8, 0xffff_fffc); (0xffff_fffc, 0);
-    (0xffff_fff4, 20); (0, 99); (4, 20); (8, 66); (12, 77)] in
+  let cells = [(0xffff_fff0, 0xffff_fff8); (0xffff_fff8, 0);
+    (0xffff_ffe8, 20); (0, 99); (8, 20); (16, 66); (24, 77)] in
   assert (equal_frames [SM.Insn.cONST (word 0)] [frame] [value] current
-    [(4, [])] [X86.Register.RBP, 0xffff_fff8]
+    [(4, [])] [X86.Register.RBP, 0xffff_fff0]
     cells [(20, X86.MemObject.memArray (empty_list ()))] =
     [Some ([(4, 20)], [(20, 4)])]);
   report "equalFrames shares one heap mapping across caller frames"
@@ -1168,15 +1168,15 @@ let test_equalsStates_before_prologue_with_caller () =
   let open X86.Register in
   let frame = saved_register_frame 1 0 (Std.Option.none ()) [] in
   let instructions = [SM.Insn.cONST (word 0)] in
-  let registers = [(RBP, 0xffff_fff0); (RSP, 0xffff_ffe0)] in
-  let cells = [(0xffff_ffe0, 77); (0xffff_ffe8, 20);
-    (0xffff_ffec, 10); (0xffff_fff0, 0)] in
+  let registers = [(RBP, 0xffff_fff0); (RSP, 0xffff_ffd8)] in
+  let cells = [(0xffff_ffd8, 77); (0xffff_ffe0, 20);
+    (0xffff_ffe8, 10); (0xffff_fff0, 0)] in
   assert (equals_states ~frames:[frame] ~instructions
     ~hasFrames:true ~lastCall:true registers cells = [true]);
   assert (equals_states ~frames:[frame] ~instructions
     ~hasFrames:true ~lastCall:true registers
-    [(0xffff_ffe0, 77); (0xffff_ffe8, 20);
-     (0xffff_ffec, 10); (0xffff_fff0, 0xffff_fff0)] = [false]);
+    [(0xffff_ffd8, 77); (0xffff_ffe0, 20);
+     (0xffff_ffe8, 10); (0xffff_fff0, 0xffff_fff0)] = [false]);
   report "equalsStates compares restored caller frame after a call"
 
 let run_test () =
