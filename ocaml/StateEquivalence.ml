@@ -13,7 +13,7 @@ let operandRegisters registers =
     [X86.Register.r10 (); X86.Register.r11 (); X86.Register.r12 ();
      X86.Register.r13 (); X86.Register.r14 ()]
 
-3let x86WordSize size = size === Word32.word 8
+let x86WordSize size = size === Word32.word 8
 
 let advanceStackPointer stackPointer wordCount nextStackPointer =
   ocanren {
