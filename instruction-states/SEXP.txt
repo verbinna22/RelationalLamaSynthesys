@@ -1,0 +1,30 @@
+=== before SM instruction 6: SEXP ("A", 0) ===
+SM:
+(sm-state-v1 (frames ()) (stack ()) (globals ((global_0 (int 0))))
+ (environment (loc (arguments ()) (locals ()) (closure none))) (inputs ())
+ (outputs ()) (store ()) (next-id 0))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 1) (rdi 0) (rsi 0) (rdx 0) (rcx 0) (rbp 4294967280) (rsp 4294967280)
+   (r8 0) (r9 0) (r10 1) (r11 0) (r12 0) (r13 0) (r14 0) (r15 0)))
+ (stack ((4294967288 255) (4294967280 0)))
+ (globals ((4294967286 1) (4294967288 1) (4294967294 1))) (inputs ())
+ (outputs ()) (memory ()) (heap-top 0)
+ (flags (zf true) (sf false) (of false) (cf false)))
+
+=== after SM instruction 6: SEXP ("A", 0) ===
+SM:
+(sm-state-v1 (frames ()) (stack ((sexp A 0))) (globals ((global_0 (int 0))))
+ (environment (loc (arguments ()) (locals ()) (closure none))) (inputs ())
+ (outputs ()) (store ((0 ()))) (next-id 1))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 0) (rdi 0) (rsi 0) (rdx 0) (rcx 0) (rbp 4294967280) (rsp 4294967280)
+   (r8 0) (r9 0) (r10 0) (r11 0) (r12 0) (r13 0) (r14 0) (r15 0)))
+ (stack ((4294967288 255) (4294967280 0) (4294967256 1) (4294967248 55)))
+ (globals ((4294967286 1) (4294967288 1) (4294967294 1))) (inputs ())
+ (outputs ()) (memory ((0 (mem-sexp 55 ())))) (heap-top 2)
+ (flags (zf true) (sf false) (of false) (cf false)))
+

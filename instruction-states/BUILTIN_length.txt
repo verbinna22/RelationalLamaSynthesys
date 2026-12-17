@@ -1,0 +1,58 @@
+=== before SM instruction 65: BUILTIN ("length", 1) ===
+SM:
+(sm-state-v1
+ (frames
+  ((frame (return-address 13)
+    (environment (loc (arguments ()) (locals ()) (closure none))) (stack ()))))
+ (stack ((string 0) (int 0)))
+ (globals ((global_0 (int 0)) (global_1 (string 0)) (global_2 (int 0))))
+ (environment (loc (arguments ((0 (string 0)))) (locals ()) (closure none)))
+ (inputs ()) (outputs ())
+ (store
+  ((0
+    ((int 97) (int 98) (int 99) (int 100) (int 101) (int 102) (int 103)
+     (int 104)))))
+ (next-id 1))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 0) (rdi 0) (rsi 0) (rdx 0) (rcx 0) (rbp 4294967248) (rsp 4294967248)
+   (r8 0) (r9 0) (r10 1) (r11 0) (r12 0) (r13 0) (r14 0) (r15 0)))
+ (stack
+  ((4294967288 217) (4294967280 0) (4294967256 58) (4294967248 4294967280)
+   (4294967272 0) (4294967264 0)))
+ (globals
+  ((4294967280 0) (4294967282 1) (4294967284 1) (4294967286 1)
+   (4294967294 1)))
+ (inputs ()) (outputs ()) (memory ((0 (mem-string abcdefgh)))) (heap-top 2)
+ (flags (zf true) (sf false) (of false) (cf false)))
+
+=== after SM instruction 65: BUILTIN ("length", 1) ===
+SM:
+(sm-state-v1
+ (frames
+  ((frame (return-address 13)
+    (environment (loc (arguments ()) (locals ()) (closure none))) (stack ()))))
+ (stack ((int 8) (int 0)))
+ (globals ((global_0 (int 0)) (global_1 (string 0)) (global_2 (int 0))))
+ (environment (loc (arguments ((0 (string 0)))) (locals ()) (closure none)))
+ (inputs ()) (outputs ())
+ (store
+  ((0
+    ((int 97) (int 98) (int 99) (int 100) (int 101) (int 102) (int 103)
+     (int 104)))))
+ (next-id 1))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 17) (rdi 0) (rsi 0) (rdx 0) (rcx 0) (rbp 4294967248) (rsp 4294967248)
+   (r8 0) (r9 0) (r10 1) (r11 17) (r12 0) (r13 0) (r14 0) (r15 0)))
+ (stack
+  ((4294967288 217) (4294967280 0) (4294967256 58) (4294967248 4294967280)
+   (4294967272 0) (4294967264 0)))
+ (globals
+  ((4294967280 0) (4294967282 1) (4294967284 1) (4294967286 1)
+   (4294967294 1)))
+ (inputs ()) (outputs ()) (memory ((0 (mem-string abcdefgh)))) (heap-top 2)
+ (flags (zf true) (sf false) (of false) (cf false)))
+

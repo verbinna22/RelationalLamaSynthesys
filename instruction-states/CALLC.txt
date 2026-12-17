@@ -1,0 +1,67 @@
+=== before SM instruction 67: CALLC (0) ===
+SM:
+(sm-state-v1
+ (frames
+  ((frame (return-address 14)
+    (environment (loc (arguments ()) (locals ()) (closure none))) (stack ()))))
+ (stack ((closure 25 0))) (globals ((global_0 (int 5))))
+ (environment
+  (loc (arguments ((0 (sexp cons 5))))
+   (locals ((0 (sexp cons 4)) (1 (closure 25 0)))) (closure none)))
+ (inputs ()) (outputs ())
+ (store
+  ((0 ()) (1 ()) (2 ()) (3 ((closure 15 2) (int 0)))
+   (4 ((closure 20 1) (sexp cons 3))) (5 ((closure 25 0) (sexp cons 4)))))
+ (next-id 6))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 8) (rdi 10) (rsi 3) (rdx 5) (rcx 0) (rbp 4294967248) (rsp 4294967232)
+   (r8 0) (r9 0) (r10 0) (r11 8) (r12 3) (r13 3) (r14 5) (r15 0)))
+ (stack
+  ((4294967288 403) (4294967280 0) (4294967240 8) (4294967232 0)
+   (4294967248 4294967280) (4294967256 134) (4294967272 0) (4294967264 0)
+   (4294967200 1)))
+ (globals ((4294967278 11) (4294967280 1) (4294967294 1))) (inputs ())
+ (outputs ())
+ (memory
+  ((0 (mem-closure 216 ())) (2 (mem-closure 181 ())) (4 (mem-closure 142 ()))
+   (6 (mem-sexp 1697575 (4 1))) (8 (mem-sexp 1697575 (2 6)))
+   (10 (mem-sexp 1697575 (0 8)))))
+ (heap-top 12) (flags (zf false) (sf false) (of false) (cf false)))
+
+=== after SM instruction 67: CALLC (0) ===
+SM:
+(sm-state-v1
+ (frames
+  ((frame (return-address 68)
+    (environment
+     (loc (arguments ((0 (sexp cons 5))))
+      (locals ((0 (sexp cons 4)) (1 (closure 25 0)))) (closure none)))
+    (stack ()))
+   (frame (return-address 14)
+    (environment (loc (arguments ()) (locals ()) (closure none))) (stack ()))))
+ (stack ()) (globals ((global_0 (int 5))))
+ (environment (loc (arguments ()) (locals ()) (closure (some 0))))
+ (inputs ()) (outputs ())
+ (store
+  ((0 ()) (1 ()) (2 ()) (3 ((closure 15 2) (int 0)))
+   (4 ((closure 20 1) (sexp cons 3))) (5 ((closure 25 0) (sexp cons 4)))))
+ (next-id 6))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 8) (rdi 10) (rsi 3) (rdx 5) (rcx 0) (rbp 4294967248) (rsp 4294967208)
+   (r8 0) (r9 0) (r10 0) (r11 0) (r12 3) (r13 3) (r14 5) (r15 0)))
+ (stack
+  ((4294967288 403) (4294967280 0) (4294967240 8) (4294967232 0)
+   (4294967248 4294967280) (4294967256 134) (4294967272 0) (4294967264 0)
+   (4294967200 1) (4294967224 10) (4294967216 0) (4294967208 373)))
+ (globals ((4294967278 11) (4294967280 1) (4294967294 1))) (inputs ())
+ (outputs ())
+ (memory
+  ((0 (mem-closure 216 ())) (2 (mem-closure 181 ())) (4 (mem-closure 142 ()))
+   (6 (mem-sexp 1697575 (4 1))) (8 (mem-sexp 1697575 (2 6)))
+   (10 (mem-sexp 1697575 (0 8)))))
+ (heap-top 12) (flags (zf false) (sf false) (of false) (cf false)))
+

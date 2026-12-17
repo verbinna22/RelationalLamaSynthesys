@@ -1,0 +1,42 @@
+=== before SM instruction 26: TAG ("A", 0) ===
+SM:
+(sm-state-v1
+ (frames
+  ((frame (return-address 8)
+    (environment (loc (arguments ()) (locals ()) (closure none))) (stack ()))))
+ (stack ((sexp A 0) (sexp A 0) (sexp A 0))) (globals ((global_0 (int 0))))
+ (environment (loc (arguments ((0 (sexp A 0)))) (locals ()) (closure none)))
+ (inputs ()) (outputs ()) (store ((0 ()))) (next-id 1))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 0) (rdi 0) (rsi 0) (rdx 0) (rcx 0) (rbp 4294967248) (rsp 4294967248)
+   (r8 0) (r9 0) (r10 0) (r11 0) (r12 0) (r13 0) (r14 0) (r15 0)))
+ (stack
+  ((4294967288 255) (4294967280 0) (4294967256 57) (4294967248 4294967280)
+   (4294967272 0) (4294967264 0)))
+ (globals ((4294967286 1) (4294967288 1) (4294967294 1))) (inputs ())
+ (outputs ()) (memory ((0 (mem-sexp 55 ())))) (heap-top 2)
+ (flags (zf true) (sf false) (of false) (cf false)))
+
+=== after SM instruction 26: TAG ("A", 0) ===
+SM:
+(sm-state-v1
+ (frames
+  ((frame (return-address 8)
+    (environment (loc (arguments ()) (locals ()) (closure none))) (stack ()))))
+ (stack ((int 1) (sexp A 0) (sexp A 0))) (globals ((global_0 (int 0))))
+ (environment (loc (arguments ((0 (sexp A 0)))) (locals ()) (closure none)))
+ (inputs ()) (outputs ()) (store ((0 ()))) (next-id 1))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 3) (rdi 0) (rsi 55) (rdx 1) (rcx 0) (rbp 4294967248) (rsp 4294967248)
+   (r8 0) (r9 0) (r10 0) (r11 0) (r12 3) (r13 55) (r14 1) (r15 0)))
+ (stack
+  ((4294967288 255) (4294967280 0) (4294967256 57) (4294967248 4294967280)
+   (4294967272 0) (4294967264 0) (4294967216 1)))
+ (globals ((4294967286 1) (4294967288 1) (4294967294 1))) (inputs ())
+ (outputs ()) (memory ((0 (mem-sexp 55 ())))) (heap-top 2)
+ (flags (zf true) (sf false) (of false) (cf false)))
+

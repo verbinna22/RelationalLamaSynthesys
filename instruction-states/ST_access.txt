@@ -1,0 +1,50 @@
+=== before SM instruction 45: ST (Access (1)) ===
+SM:
+(sm-state-v1
+ (frames
+  ((frame (return-address 12)
+    (environment (loc (arguments ()) (locals ()) (closure none))) (stack ()))))
+ (stack ((int 800))) (globals ((global_0 (closure 35 1)) (global_1 (int 5))))
+ (environment (loc (arguments ()) (locals ()) (closure (some 1))))
+ (inputs ()) (outputs (1))
+ (store ((0 ()) (1 ((int 0) (int 0) (closure 18 0))))) (next-id 2))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 1601) (rdi 3) (rsi 0) (rdx 0) (rcx 0) (rbp 4294967232)
+   (rsp 4294967232) (r8 0) (r9 0) (r10 1601) (r11 1) (r12 0) (r13 0) 
+   (r14 0) (r15 2)))
+ (stack
+  ((4294967288 252) (4294967280 0) (4294967232 4294967280) (4294967240 69)
+   (4294967192 1) (4294967184 198) (4294967272 0) (4294967264 0)
+   (4294967256 2) (4294967248 1)))
+ (globals ((4294967280 11) (4294967282 2) (4294967284 1) (4294967294 1)))
+ (inputs ()) (outputs (1))
+ (memory ((0 (mem-closure 108 ())) (2 (mem-closure 198 (1 1 0)))))
+ (heap-top 4) (flags (zf true) (sf false) (of false) (cf false)))
+
+=== after SM instruction 45: ST (Access (1)) ===
+SM:
+(sm-state-v1
+ (frames
+  ((frame (return-address 12)
+    (environment (loc (arguments ()) (locals ()) (closure none))) (stack ()))))
+ (stack ()) (globals ((global_0 (closure 35 1)) (global_1 (int 5))))
+ (environment (loc (arguments ()) (locals ()) (closure (some 1))))
+ (inputs ()) (outputs (1))
+ (store ((0 ()) (1 ((int 0) (int 800) (closure 18 0))))) (next-id 2))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 1601) (rdi 3) (rsi 0) (rdx 0) (rcx 0) (rbp 4294967232)
+   (rsp 4294967232) (r8 0) (r9 0) (r10 1601) (r11 1) (r12 0) (r13 0) 
+   (r14 0) (r15 2)))
+ (stack
+  ((4294967288 252) (4294967280 0) (4294967232 4294967280) (4294967240 69)
+   (4294967192 1) (4294967184 198) (4294967272 0) (4294967264 0)
+   (4294967256 2) (4294967248 1)))
+ (globals ((4294967280 11) (4294967282 2) (4294967284 1) (4294967294 1)))
+ (inputs ()) (outputs (1))
+ (memory ((0 (mem-closure 108 ())) (2 (mem-closure 198 (1 1601 0)))))
+ (heap-top 4) (flags (zf true) (sf false) (of false) (cf false)))
+

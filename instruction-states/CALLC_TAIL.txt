@@ -1,0 +1,44 @@
+=== before SM instruction 17: CALLC_TAIL (1) ===
+SM:
+(sm-state-v1
+ (frames
+  ((frame (return-address 8)
+    (environment (loc (arguments ()) (locals ()) (closure none))) (stack ()))))
+ (stack ((int 10) (closure 19 0))) (globals ((global_0 (int 5))))
+ (environment (loc (arguments ((0 (int 10)))) (locals ()) (closure none)))
+ (inputs ()) (outputs ()) (store ((0 ((int 10))))) (next-id 1))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 0) (rdi 21) (rsi 3) (rdx 0) (rcx 0) (rbp 4294967248) (rsp 4294967248)
+   (r8 0) (r9 0) (r10 0) (r11 21) (r12 21) (r13 0) (r14 0) (r15 0)))
+ (stack
+  ((4294967288 281) (4294967280 0) (4294967272 0) (4294967264 0)
+   (4294967256 46) (4294967248 4294967280) (4294967232 1) (4294967224 21)
+   (4294967216 129)))
+ (globals ((4294967280 11) (4294967282 1) (4294967294 1))) (inputs ())
+ (outputs ()) (memory ((0 (mem-closure 129 (21))))) (heap-top 2)
+ (flags (zf true) (sf false) (of false) (cf false)))
+
+=== after SM instruction 17: CALLC_TAIL (1) ===
+SM:
+(sm-state-v1
+ (frames
+  ((frame (return-address 8)
+    (environment (loc (arguments ()) (locals ()) (closure none))) (stack ()))))
+ (stack ()) (globals ((global_0 (int 5))))
+ (environment
+  (loc (arguments ((0 (int 10)))) (locals ()) (closure (some 0))))
+ (inputs ()) (outputs ()) (store ((0 ((int 10))))) (next-id 1))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 0) (rdi 21) (rsi 3) (rdx 0) (rcx 0) (rbp 4294967280) (rsp 4294967256)
+   (r8 0) (r9 0) (r10 0) (r11 1) (r12 21) (r13 0) (r14 0) (r15 0)))
+ (stack
+  ((4294967288 281) (4294967280 0) (4294967272 0) (4294967264 0)
+   (4294967256 46) (4294967232 1) (4294967224 21) (4294967216 129)))
+ (globals ((4294967280 11) (4294967282 1) (4294967294 1))) (inputs ())
+ (outputs ()) (memory ((0 (mem-closure 129 (21))))) (heap-top 2)
+ (flags (zf true) (sf false) (of false) (cf false)))
+

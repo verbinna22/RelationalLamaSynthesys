@@ -1,0 +1,32 @@
+=== before SM instruction 12: JMP (25) ===
+SM:
+(sm-state-v1 (frames ()) (stack ())
+ (globals ((global_0 (int 2)) (global_1 (int 10))))
+ (environment (loc (arguments ()) (locals ((0 (int 1)))) (closure none)))
+ (inputs ()) (outputs ()) (store ()) (next-id 0))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 15) (rdi 0) (rsi 0) (rdx 0) (rcx 0) (rbp 4294967280) (rsp 4294967264)
+   (r8 0) (r9 0) (r10 3) (r11 0) (r12 0) (r13 0) (r14 0) (r15 0)))
+ (stack ((4294967288 77) (4294967280 0) (4294967264 1) (4294967272 3)))
+ (globals ((4294967288 5) (4294967290 21) (4294967292 1) (4294967294 1)))
+ (inputs ()) (outputs ()) (memory ()) (heap-top 0)
+ (flags (zf true) (sf false) (of false) (cf false)))
+
+=== after SM instruction 12: JMP (25) ===
+SM:
+(sm-state-v1 (frames ()) (stack ())
+ (globals ((global_0 (int 2)) (global_1 (int 10))))
+ (environment (loc (arguments ()) (locals ((0 (int 1)))) (closure none)))
+ (inputs ()) (outputs ()) (store ()) (next-id 0))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 15) (rdi 0) (rsi 0) (rdx 0) (rcx 0) (rbp 4294967280) (rsp 4294967264)
+   (r8 0) (r9 0) (r10 3) (r11 0) (r12 0) (r13 0) (r14 0) (r15 0)))
+ (stack ((4294967288 77) (4294967280 0) (4294967264 1) (4294967272 3)))
+ (globals ((4294967288 5) (4294967290 21) (4294967292 1) (4294967294 1)))
+ (inputs ()) (outputs ()) (memory ()) (heap-top 0)
+ (flags (zf true) (sf false) (of false) (cf false)))
+

@@ -1,0 +1,32 @@
+=== before SM instruction 19: BINOP ("/") ===
+SM:
+(sm-state-v1 (frames ()) (stack ((int 3) (int 10)))
+ (globals ((global_0 (int 10)) (global_1 (int 3))))
+ (environment (loc (arguments ()) (locals ()) (closure none))) (inputs ())
+ (outputs (7)) (store ()) (next-id 0))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 1) (rdi 0) (rsi 0) (rdx 0) (rcx 0) (rbp 4294967280) (rsp 4294967280)
+   (r8 0) (r9 0) (r10 21) (r11 7) (r12 0) (r13 0) (r14 0) (r15 0)))
+ (stack ((4294967288 102) (4294967280 0)))
+ (globals ((4294967288 7) (4294967290 21) (4294967292 1) (4294967294 1)))
+ (inputs ()) (outputs (7)) (memory ()) (heap-top 0)
+ (flags (zf false) (sf false) (of false) (cf false)))
+
+=== after SM instruction 19: BINOP ("/") ===
+SM:
+(sm-state-v1 (frames ()) (stack ((int 3)))
+ (globals ((global_0 (int 10)) (global_1 (int 3))))
+ (environment (loc (arguments ()) (locals ()) (closure none))) (inputs ())
+ (outputs (7)) (store ()) (next-id 0))
+X86:
+(x86-state-v1
+ (registers
+  ((rax 7) (rdi 0) (rsi 0) (rdx 1) (rcx 0) (rbp 4294967280) (rsp 4294967280)
+   (r8 0) (r9 0) (r10 7) (r11 3) (r12 0) (r13 0) (r14 0) (r15 0)))
+ (stack ((4294967288 102) (4294967280 0)))
+ (globals ((4294967288 7) (4294967290 21) (4294967292 1) (4294967294 1)))
+ (inputs ()) (outputs (7)) (memory ()) (heap-top 0)
+ (flags (zf false) (sf false) (of false) (cf false)))
+
