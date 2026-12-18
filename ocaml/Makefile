@@ -3,7 +3,7 @@ OCAMLC = ocamlfind c
 OCAMLOPT = ocamlfind opt
 OCAMLDEP = ocamlfind dep
 SOURCES = Word32.ml Word32_tests.ml ProtoStd.ml SM_ocanren.ml
-RUN_SOURCES = Bytecode_parser.ml RunBytecode.ml PairedExecution.ml PairedSnapshot.ml RunPaired.ml
+RUN_SOURCES = Bytecode_parser.ml RunBytecode.ml PairedExecution.ml PairedSnapshot.ml RunPaired.ml PairedDump.ml SynthesizeX86.ml RunSynthesizeX86.ml
 PAIRED_TEST_SOURCES = PairedExecution_tests.ml PairedExecution_test_main.ml
 STATE_TEXT_SOURCES = State_text.ml
 TEST_MAIN = Top.ml
@@ -31,6 +31,9 @@ RunAssembly: Word32.cmx ProtoStd.cmx X86_ocanren.cmx Assembly_parser.cmx RunAsse
 RunPaired: Word32.cmx Word32_tests.cmx ProtoStd.cmx SM_ocanren.cmx X86_ocanren.cmx StateEquivalence.cmx Bytecode_parser.cmx Assembly_parser.cmx PairedExecution.cmx State_text.cmx PairedSnapshot.cmx RunPaired.cmx
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
+RunSynthesizeX86: Word32.cmx Word32_tests.cmx ProtoStd.cmx SM_ocanren.cmx X86_ocanren.cmx StateEquivalence.cmx Bytecode_parser.cmx Assembly_parser.cmx PairedExecution.cmx State_text.cmx PairedDump.cmx SynthesizeX86.cmx RunSynthesizeX86.cmx
+	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
+
 PairedExecutionTests: Word32.cmx Word32_tests.cmx ProtoStd.cmx SM_ocanren.cmx X86_ocanren.cmx StateEquivalence.cmx Bytecode_parser.cmx Assembly_parser.cmx PairedExecution.cmx $(PAIRED_TEST_SOURCES:.ml=.cmx)
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
@@ -44,7 +47,7 @@ $(TOPFILE).byte: $(SOURCES:.ml=.cmo) $(TEST_MAIN:.ml=.cmo)
 	$(OCAMLC) -o $(TOPFILE).byte $(BFLAGS) $(LIBS) -linkpkg $^
 
 clean:
-	rm -Rf *.cmi *.cmo *.cmx *.annot *.o *.opt *.byte *~ .depend RunBytecode Top X86 RunAssembly RunPaired PairedExecutionTests
+	rm -Rf *.cmi *.cmo *.cmx *.annot *.o *.opt *.byte *~ .depend RunBytecode Top X86 RunAssembly RunPaired RunSynthesizeX86 PairedExecutionTests
 
 -include .depend
 # generic rules
