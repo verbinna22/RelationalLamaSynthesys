@@ -1,0 +1,39 @@
+make: Entering directory '/home/vnick361/personal/RelationalLamaSynthesys/ocaml'
+make: 'RunSynthesizeX86' is up to date.
+make: Leaving directory '/home/vnick361/personal/RelationalLamaSynthesys/ocaml'
+RUN /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BEGIN.txt
+RUN /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_add.txt
+---
+BINOP ("+")
+Lea (L (83), R (R10))
+===
+PASS /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_add.txt
+RUN /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_and.txt
+---
+BINOP ("&&")
+Lea (L (2), R (R11))
+===
+PASS /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_and.txt
+RUN /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_divide.txt
+RUN /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_equal.txt
+---
+BINOP ("==")
+Mov (R (RAX), R (R10))
+===
+PASS /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_equal.txt
+RUN /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_greater_equal.txt
+---
+BINOP (">=")
+Mov (R (RAX), R (R10))
+===
+PASS /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_greater_equal.txt
+RUN /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_greater.txt
+---
+BINOP (">")
+Mov (R (RAX), R (R10))
+===
+PASS /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_greater.txt
+RUN /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_less_equal.txt
+RUN /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_less.txt
+RUN /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_modulo.txt
+RUN /home/vnick361/personal/RelationalLamaSynthesys/instruction-states/BINOP_multiply.txt
