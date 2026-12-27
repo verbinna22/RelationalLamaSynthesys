@@ -29,6 +29,10 @@ let snapshot_with_header phase address instruction state =
 let snapshot phase state =
   snapshot_with_header phase 0 "BINOP (\"+\")" state
 
+let snapshot_with_map phase state map =
+  Printf.sprintf "=== %s SM instruction 0: BINOP (\"+\") ===\nSM:\n%s\nGlobal addresses: %s\nX86:\nignored\n"
+    phase state map
+
 let test_all_cells () =
   let expected = SM.Config.Config (
     [SM.Frame.Frame (17,
@@ -115,6 +119,26 @@ let test_paired_states () =
   assert (PairedSM.parse text =
     Ok ("BINOP (\"+\")", expected_before, expected_after))
 
+let test_record_global_addresses () =
+  let lines = String.split_on_char '\n'
+    (snapshot_with_map "before" simple_state "((global_0 -6) (global_1 -8))") in
+  match PairedSM.parse_record 3 lines with
+  | Ok record ->
+      assert (record.global_addresses = Some [("global_0", -6); ("global_1", -8)]);
+      assert (record.next_symbol = 5)
+  | Error message -> failwith message
+
+let test_legacy_record_without_global_addresses () =
+  let lines = String.split_on_char '\n' (snapshot "before" simple_state) in
+  match PairedSM.parse_record 0 lines with
+  | Ok record -> assert (record.global_addresses = None)
+  | Error message -> failwith message
+
+let test_malformed_global_addresses () =
+  let lines = String.split_on_char '\n'
+    (snapshot_with_map "before" simple_state "((global_0 wrong))") in
+  assert (Result.is_error (PairedSM.parse_record 0 lines))
+
 let test_parse_file () =
   let path = Filename.temp_file "paired-sm-abstract-" ".txt" in
   Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
@@ -122,6 +146,24 @@ let test_parse_file () =
       snapshot "after" simple_state in
     Out_channel.with_open_text path (fun channel -> output_string channel text);
     assert (PairedSM.parse_file path = PairedSM.parse text))
+
+let test_parse_file_ignores_global_addresses () =
+  let path = Filename.temp_file "paired-sm-map-" ".txt" in
+  Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
+    let text = snapshot_with_map "before" simple_state "((global_0 -6))" ^
+      snapshot_with_map "after" simple_state "((global_0 -6))" in
+    Out_channel.with_open_text path (fun channel -> output_string channel text);
+    assert (PairedSM.parse_file path =
+      PairedSM.parse (snapshot "before" simple_state ^ snapshot "after" simple_state)))
+
+let test_parse_file_ignores_malformed_global_addresses () =
+  let path = Filename.temp_file "paired-sm-bad-map-" ".txt" in
+  Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
+    let text = snapshot_with_map "before" simple_state "((global_0 wrong))" ^
+      snapshot_with_map "after" simple_state "((global_0 wrong))" in
+    Out_channel.with_open_text path (fun channel -> output_string channel text);
+    assert (PairedSM.parse_file path =
+      PairedSM.parse (snapshot "before" simple_state ^ snapshot "after" simple_state)))
 
 let test_missing_file () =
   let path = Filename.temp_file "missing-paired-sm-abstract-" ".txt" in
@@ -160,7 +202,12 @@ let () =
   test_symbol_overflow ();
   test_invalid_number ();
   test_paired_states ();
+  test_record_global_addresses ();
+  test_legacy_record_without_global_addresses ();
+  test_malformed_global_addresses ();
   test_parse_file ();
+  test_parse_file_ignores_global_addresses ();
+  test_parse_file_ignores_malformed_global_addresses ();
   test_missing_file ();
   test_missing_x86 ();
   test_reversed_phases ();

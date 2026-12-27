@@ -20,7 +20,8 @@ let run path =
           Sys.set_signal Sys.sigalrm previous_signal)
         (fun () ->
           try Ok (AbstractGeneration.recover_up_to_length
-            generation.sm_before generation.sm_after 10)
+            generation.sm_before generation.sm_after
+            generation.global_addresses 10)
           with Search_timeout -> Error "X86 code search timed out") in
       let x86_before, x86_after = match code with
         | Ok (Some (before, after, _)) -> before, after

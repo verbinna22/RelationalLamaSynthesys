@@ -21,10 +21,11 @@ let x86_witness ?(other_registers = []) ?(other_cells = [])
     memory, [],
     X86.Flags.Flags (false, false, false, false))
 
-let matches sm x86 =
+let matches ?(global_addresses = []) sm x86 =
   (Stream.take ~n:1 @@ run q
     (fun result ->
-      Generation.sm_to_x86_state sm (PairedExecution_abstract.x86_state x86) &&&
+      Generation.sm_to_x86_state global_addresses sm
+        (PairedExecution_abstract.x86_state x86) &&&
       (result === inj true))
     (fun answer -> answer#reify Std.Bool.prj_exn)) = [true]
 
@@ -35,10 +36,10 @@ let contains text fragment =
      search (offset + 1)) in
   search 0
 
-let sm_text ?(next_id = 0) stack = Printf.sprintf
-  "(sm-state-v1 (frames ()) (stack (%s)) (globals ())\n\
+let sm_text ?(next_id = 0) ?(globals = "") stack = Printf.sprintf
+  "(sm-state-v1 (frames ()) (stack (%s)) (globals (%s))\n\
    (environment (loc (arguments ()) (locals ()) (closure none)))\n\
-   (inputs ()) (outputs ()) (store ()) (next-id %d))" stack next_id
+   (inputs ()) (outputs ()) (store ()) (next-id %d))" stack globals next_id
 
 let snapshot phase instruction stack x86 = Printf.sprintf
   "=== %s SM instruction 0: %s ===\nSM:\n%s\nX86:\n%s\n"
@@ -57,6 +58,26 @@ let generated instruction =
     match Generation.generate path with
     | Ok value -> value
     | Error message -> failwith message)
+
+let test_standard_dump () =
+  let path = Filename.concat (Filename.dirname Sys.argv.(0))
+    "../instruction-states/BINOP_add.txt" in
+  match Generation.prepare_sm path with
+  | Ok (instruction,
+      SM.Config.Config (_, before, _, _, _, _, _, _),
+      SM.Config.Config (_, after, _, _, _, _, _, _), global_addresses) ->
+      assert (instruction = SM.Insn.BINOP "+" &&
+        before = [SM.Value.Int (symbol 0); SM.Value.Int (symbol 1)]);
+      assert (after = [SM.Value.Int [([0], 1); ([1], 1)]] &&
+        global_addresses = [("global_0", -6); ("global_1", -8);
+          ("global_2", -10)])
+  | Error message -> failwith message
+
+let test_abstract_x86_dump_reader_ignores_global_addresses () =
+  let path = Filename.concat (Filename.dirname Sys.argv.(0))
+    "../instruction-states/BINOP_add.txt" in
+  let text = In_channel.with_open_text path In_channel.input_all in
+  assert (Result.is_ok (PairedDump_abstract.parse text))
 
 let inject_operand = function
   | X86.Opnd.R register -> X86.Opnd.r (inj register)
@@ -205,7 +226,7 @@ let test_global_value () =
   let state = SM.Config.Config ([], [], [("g", SM.Value.Int (symbol 0))],
     SM.Loc.Loc ([], [], None), [], [], SM.Store.Store [], 0) in
   let address = [([], 24)] in
-  assert (matches state (x86_witness
+  assert (matches ~global_addresses:[("g", 24)] state (x86_witness
     ~globals:[(address, boxed_symbol 0)] [] []));
   let program = SM.Prog.make (Std.List.nil ()) (Word32.word 0)
     (Std.List.nil ()) in
@@ -247,7 +268,7 @@ let test_free_x86_reifies_array_memory () =
     SM.Loc.Loc ([], [], None), [], [],
     SM.Store.Store [(0, [SM.Value.Int (symbol 0)])], 1) in
   let answers = Stream.take ~n:1 @@ run q
-    (Generation.sm_to_x86_state state)
+    (Generation.sm_to_x86_state [] state)
     (fun answer -> answer#reify X86.State.reify) in
   assert (match answers with
     | [x86] -> contains (GT.show(X86.State.logic) x86) "MemArray"
@@ -276,6 +297,13 @@ let test_missing_x86_marker () =
   with_dump text (fun path ->
     assert (Generation.generate path = Error "Missing X86 state"))
 
+let test_missing_global_addresses () =
+  let text = Printf.sprintf
+    "=== before SM instruction 0: BINOP (\"+\") ===\nSM:\n%s\nX86:\nignored\n"
+    (sm_text ~globals:"(g (int 3))" "(int 3) (int 7)") in
+  with_dump text (fun path ->
+    assert (Generation.prepare_sm path = Error "Missing global addresses"))
+
 let test_missing_file () =
   let path = Filename.temp_file "missing-abstract-generation-" ".txt" in
   Sys.remove path;
@@ -291,6 +319,8 @@ let test_ignored_after_and_x86 () =
     | Error message -> failwith message)
 
 let () =
+  test_standard_dump ();
+  test_abstract_x86_dump_reader_ignores_global_addresses ();
   test_sm_to_x86_state ();
   test_supported_instruction_forms ();
   test_instruction_length_bounds ();
@@ -311,6 +341,7 @@ let () =
   test_preserved_next_id ();
   test_malformed_sm ();
   test_missing_x86_marker ();
+  test_missing_global_addresses ();
   test_missing_file ();
   test_ignored_after_and_x86 ();
   print_endline "AbstractGeneration_tests: OK"

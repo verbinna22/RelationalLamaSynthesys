@@ -55,14 +55,20 @@ let step_sm (instruction : SM.Insn.t) (before : SM.Config.t)
   | _ -> Error "Unexpected SM step result"
 
 let prepare_sm (path : string)
-    : ((SM.Insn.t * SM.Config.t * SM.Config.t), string) result =
+    : ((SM.Insn.t * SM.Config.t * SM.Config.t * (string * int) list), string) result =
   let* before = read_first_record path in
   if before.phase <> "before" then
     Error "Expected a before snapshot"
   else
     let* instruction = parse_instruction before.instruction in
+    let SM.Config.Config (_, _, globals, _, _, _, _, _) = before.sm_state in
+    let* global_addresses = match before.global_addresses with
+      | None when globals = [] -> Ok []
+      | Some addresses when List.for_all
+          (fun (name, _) -> List.mem_assoc name addresses) globals -> Ok addresses
+      | _ -> Error "Missing global addresses" in
     let* after = step_sm instruction before.sm_state in
-    Ok (instruction, before.sm_state, after)
+    Ok (instruction, before.sm_state, after, global_addresses)
 
 module X86 = X86_ocanren_abstract
 module Polynomial = Word32_abstract
@@ -71,18 +77,19 @@ type generation = {
   instruction : SM.Insn.t;
   sm_before : SM.Config.t;
   sm_after : SM.Config.t;
+  global_addresses : (string * int) list;
   x86_before : X86.State.logic;
   x86_after : X86.State.logic;
 }
 
 let empty () = Std.List.nil ()
 
-let sm_to_x86_state sm_state x86_state =
+let sm_to_x86_state global_addresses sm_state x86_state =
   let program = SM.Prog.make (empty ()) (Word32.word 0) (empty ()) in
-  call_fresh (fun global_name_to_address ->
-    StateEquivalence_abstract.equalsStates program (empty ())
-      global_name_to_address (inj true) (inj false)
-      (PairedExecution_abstract.sm_state sm_state) x86_state (inj true))
+  StateEquivalence_abstract.equalsStates program (empty ())
+    (PairedExecution_abstract.pairs inj Polynomial.word global_addresses)
+    (inj true) (inj false)
+    (PairedExecution_abstract.sm_state sm_state) x86_state (inj true)
 
 let supported_instruction instruction =
   ocanren {
@@ -104,14 +111,14 @@ let rec instructions_up_to_length count instructions =
       supported_instruction instruction &&&
       instructions_up_to_length (count - 1) remaining)
 
-let recover_up_to_length sm_before sm_after count =
+let recover_up_to_length sm_before sm_after global_addresses count =
   let candidates = run q
     (fun result -> Fresh.three (fun before after instructions ->
       let config = X86.ProgConfig.progConfig (empty ())
         (Polynomial.word 0) (empty ()) instructions (empty ()) in
       result === Std.triple before after instructions &&&
-      sm_to_x86_state sm_before before &&&
-      sm_to_x86_state sm_after after &&&
+      sm_to_x86_state global_addresses sm_before before &&&
+      sm_to_x86_state global_addresses sm_after after &&&
       instructions_up_to_length count instructions &&&
       X86.runInterp config
         (X86.Machine.machine instructions before)
@@ -130,16 +137,17 @@ let recover_up_to_length sm_before sm_after count =
   | [] -> None
 
 let generate (path : string) : (generation, string) result =
-  let* instruction, sm_before, sm_after = prepare_sm path in
+  let* instruction, sm_before, sm_after, global_addresses = prepare_sm path in
   let answers = Stream.take ~n:1 @@ run q
     (fun result -> Fresh.two (fun before after ->
       result === Std.pair before after &&&
-      sm_to_x86_state sm_before before &&&
-      sm_to_x86_state sm_after after))
+      sm_to_x86_state global_addresses sm_before before &&&
+      sm_to_x86_state global_addresses sm_after after))
     (fun answer -> answer#reify
       (Std.Pair.prj_exn X86.State.reify X86.State.reify)) in
   match answers with
   | [(x86_before, x86_after)] ->
-      Ok {instruction; sm_before; sm_after; x86_before; x86_after}
+      Ok {instruction; sm_before; sm_after; global_addresses;
+        x86_before; x86_after}
   | [] -> Error "Cannot recover X86 states from the SM states"
   | _ -> Error "Unexpected X86 state result"

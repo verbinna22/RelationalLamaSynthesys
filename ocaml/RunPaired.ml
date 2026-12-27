@@ -41,13 +41,20 @@ let parse_arguments (arguments : string list) : (options, string) result =
   in
   collect {instruction = None; phase = None; output = None; files = []} arguments
 
-let append_snapshot (path : string) (snapshot : PairedSnapshot.snapshot) : unit =
+let append_snapshot (path : string) (snapshot : PairedSnapshot.snapshot)
+    (global_addresses : (string * int) list) : unit =
   let phase = match snapshot.phase with
     | PairedSnapshot.Before -> "before"
     | PairedSnapshot.After -> "after" in
-  let contents = Printf.sprintf "=== %s SM instruction %d: %s ===\nSM:\n%sX86:\n%s\n"
+  let addresses = Sexplib.Sexp.List (List.map (fun (name, address) ->
+    Sexplib.Sexp.List [Sexplib.Sexp.Atom name;
+      Sexplib.Sexp.Atom (string_of_int address)]) global_addresses)
+    |> Sexplib.Sexp.to_string in
+  let contents = Printf.sprintf
+    "=== %s SM instruction %d: %s ===\nSM:\n%sGlobal addresses: %s\nX86:\n%s\n"
     phase snapshot.address (GT.show(SM_ocanren.Insn.t) snapshot.instruction)
     (State_text.serialize_sm snapshot.sm_state)
+    addresses
     (State_text.serialize_x86 snapshot.x86_state) in
   let channel = open_out_gen [Open_wronly; Open_creat; Open_append; Open_binary]
     0o666 path in
@@ -63,9 +70,14 @@ let run_snapshot (bytecode_path : string) (assembly_path : string)
   match PairedExecution.parsePrograms bytecode assembly input with
   | Error message -> Error message
   | Ok programs ->
-      (match PairedSnapshot.run programs instruction phase with
+      (match PairedExecution.comparisonMaps
+        programs.x86_label_names programs.x86_comments with
        | Error message -> Error message
-       | Ok snapshot -> append_snapshot output_path snapshot; Ok ())
+       | Ok (_, global_addresses) ->
+           (match PairedSnapshot.run programs instruction phase with
+            | Error message -> Error message
+            | Ok snapshot ->
+                append_snapshot output_path snapshot global_addresses; Ok ()))
 
 let usage : string =
   "Usage: RunPaired FILE.bc FILE.s FILE.input [--instruction INSTR (--before|--after) --out FILE]"
