@@ -4,6 +4,7 @@ SM:
  (globals ((global_0 (int 10)) (global_1 (int 3))))
  (environment (loc (arguments ()) (locals ()) (closure none))) (inputs ())
  (outputs ()) (store ()) (next-id 0))
+Global addresses: ((global_0 -6) (global_1 -8))
 X86:
 (x86-state-v1
  (registers
@@ -20,6 +21,7 @@ SM:
  (globals ((global_0 (int 10)) (global_1 (int 3))))
  (environment (loc (arguments ()) (locals ()) (closure none))) (inputs ())
  (outputs ()) (store ()) (next-id 0))
+Global addresses: ((global_0 -6) (global_1 -8))
 X86:
 (x86-state-v1
  (registers
