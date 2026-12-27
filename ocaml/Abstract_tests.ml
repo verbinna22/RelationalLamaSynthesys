@@ -37,6 +37,10 @@ let test_arithmetic () =
   check_polynomial "coefficient overflow removes product" []
     (Poly.mulo (Poly.inj [([1], 0x8000_0000)]) (Poly.word 2))
 
+let test_to_int () =
+  expect "to_int extracts 3 from A + 3" 3 (Poly.to_int [([0], 1); ([], 3)]);
+  expect "to_int returns zero for A" 0 (Poly.to_int [([0], 1)])
+
 let test_invalid_terms () =
   List.iter (fun (name, terms) ->
     let rejected = try ignore (Poly.inj terms); false with Invalid_argument _ -> true in
@@ -47,6 +51,62 @@ let test_invalid_terms () =
      ("unsorted symbols", [([1; 0], 1)]);
      ("duplicate monomials", [([0], 1); ([0], 2)]);
      ("unsorted terms", [([], 1); ([0], 1)])]
+
+let raw_polynomial terms : Poly.injected =
+  Std.list (fun (symbols, coefficient) ->
+    Std.pair (Std.list Std.nat symbols) (Word32.word coefficient)) terms
+
+let test_normal_form () =
+  let check name expected polynomial =
+    let actual = Stream.take @@ run q
+      (fun result -> Poly.normal_formo polynomial &&& (result === inj true))
+      (fun answer -> answer#reify OCanren.prj_exn) in
+    expect name expected actual
+  in
+  check "empty polynomial is normal" [true] (raw_polynomial []);
+  check "normal form allows repeated factors and a final constant" [true]
+    (raw_polynomial [([1; 1], 2); ([1; 2], 3); ([0], 1); ([], 7)]);
+  List.iter (fun (name, terms) -> check name [] (raw_polynomial terms))
+    [("normal form rejects explicit zero", [([], 0)]);
+     ("normal form rejects a zero coefficient in the tail", [([0], 1); ([], 0)]);
+     ("normal form rejects descending factors", [([2; 1], 1)]);
+     ("normal form rejects repeated monomials", [([0], 1); ([0], 2)]);
+     ("normal form rejects increasing degrees", [([0], 1); ([1; 2], 2)]);
+     ("normal form rejects reversed lexicographic order", [([0; 2], 1); ([0; 1], 2)])];
+  List.iter (fun width ->
+    let bits = Std.list inj (List.init width (fun _ -> true)) in
+    check (Printf.sprintf "normal form rejects a %d-bit coefficient" width) []
+      (Std.list Fun.id [Std.pair (Std.List.nil ()) bits])) [31; 33]
+
+let test_equality () =
+  let check name expected left right =
+    let actual = Stream.take @@ run q (Poly.eqo left right)
+      (fun answer -> answer#reify OCanren.prj_exn) in
+    expect name expected actual
+  in
+  let value = Poly.inj [([0], 2); ([], 1)] in
+  check "equal normal forms" [true] value (raw_polynomial [([0], 2); ([], 1)]);
+  check "equality compares coefficients" [false] value (Poly.inj [([0], 2); ([], 3)]);
+  check "equality compares symbols" [false] value (Poly.inj [([1], 2); ([], 1)]);
+  let invalid = raw_polynomial [([1; 0], 2)] in
+  check "identical malformed terms have no equality result" [] invalid invalid;
+  check "equality rejects a malformed left operand" [] invalid value;
+  check "equality rejects a malformed right operand" [] value invalid
+
+let test_addition () =
+  let left = Poly.inj [([0; 1], 2); ([2], 3); ([], 1)] in
+  let right = Poly.inj [([0; 1], 0xffff_fffe); ([0; 2], 4); ([], 7)] in
+  check_polynomial "addition cancels the leading term and merges constants"
+    [([0; 2], 4); ([2], 3); ([], 8)] (Poly.addo left right)
+
+let test_multiplication () =
+  let left = Poly.inj [([0], 1); ([1], 1); ([], 1)] in
+  let right = Poly.inj [([0], 1); ([1], 0xffff_ffff); ([], 2)] in
+  check_polynomial "column products cancel AB and combine linear terms"
+    [([0; 0], 1); ([1; 1], 0xffff_ffff); ([0], 3); ([1], 1); ([], 2)]
+    (Poly.mulo left right);
+  check_polynomial "a zero left factor removes all columns" []
+    (Poly.mulo (Poly.word 0) right)
 
 let test_sm () =
   let open SM_ocanren_abstract in
@@ -135,6 +195,12 @@ let test_serialization () =
   expect "x86 rejects polynomial lists in dumps" true
     (Result.is_error (State_text_abstract.deserialize_x86 (text "(((0) 1))")))
 
+let test_symbolic_serialization () =
+  let state = x86_state [(X86.Register.RAX, [([0], 1); ([], 3)]); (X86.Register.RDI, [([0], 1)])] in
+  let expected = "(x86-state-v1 (registers ((rax 3) (rdi 0))) (stack ()) (globals ()) (inputs ()) (outputs ()) (memory ()) (heap-top 0) (flags (zf true) (sf false) (of true) (cf true)))" in
+  expect "x86 dumps contain only the constant terms of A + 3 and A"
+    (Sexplib.Sexp.of_string expected) (Sexplib.Sexp.of_string (State_text_abstract.serialize_x86 state))
+
 let test_sm_serialization () =
   let open SM_ocanren_abstract in
   let polynomial = [([], 42)] in
@@ -169,10 +235,16 @@ let test_synthesis () =
 
 let () =
   test_arithmetic ();
+  test_to_int ();
   test_invalid_terms ();
+  test_normal_form ();
+  test_equality ();
+  test_addition ();
+  test_multiplication ();
   test_sm ();
   test_x86 ();
   test_x86_state ();
   test_serialization ();
+  test_symbolic_serialization ();
   test_sm_serialization ();
   test_synthesis ()
