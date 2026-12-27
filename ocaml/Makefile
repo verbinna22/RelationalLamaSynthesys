@@ -9,7 +9,7 @@ STATE_TEXT_SOURCES = State_text.ml
 TEST_MAIN = Top.ml
 X86_SOURCES = X86_ocanren.ml StateEquivalence.ml X86_tests.ml StateEquivalence_tests.ml X86_top.ml
 ASSEMBLY_SOURCES = Assembly_parser.ml RunAssembly.ml
-ABSTRACT_SOURCES = Word32_abstract.ml SM_ocanren_abstract.ml X86_ocanren_abstract.ml StateEquivalence_abstract.ml State_text_abstract.ml PairedDump_abstract.ml PairedExecution_abstract.ml SynthesizeX86_abstract.ml
+ABSTRACT_SOURCES = Word32_abstract.ml SM_ocanren_abstract.ml X86_ocanren_abstract.ml StateEquivalence_abstract.ml State_text_abstract.ml State_text_variables_abstract.ml PairedDump_abstract.ml PairedSM_abstract.ml PairedExecution_abstract.ml SynthesizeX86_abstract.ml
 CAMLP5 = -syntax camlp5o -package GT.syntax,GT.syntax.all,OCanren.syntax 
 PXFLAGS = $(CAMLP5)
 BFLAGS = -rectypes -g -package GT,OCanren,sexplib
@@ -41,10 +41,13 @@ RunSynthesizeX86_abstract: Word32.cmx ProtoStd.cmx $(ABSTRACT_SOURCES:.ml=.cmx) 
 AbstractTests: Word32.cmx ProtoStd.cmx $(ABSTRACT_SOURCES:.ml=.cmx) Abstract_tests.cmx
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
+PairedSMAbstractTests: Word32.cmx ProtoStd.cmx $(ABSTRACT_SOURCES:.ml=.cmx) State_text_variables_abstract_tests.cmx
+	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
+
 PairedExecutionTests: Word32.cmx Word32_tests.cmx ProtoStd.cmx SM_ocanren.cmx X86_ocanren.cmx StateEquivalence.cmx Bytecode_parser.cmx Assembly_parser.cmx PairedExecution.cmx $(PAIRED_TEST_SOURCES:.ml=.cmx)
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
-.depend: Makefile $(ABSTRACT_SOURCES) RunSynthesizeX86_abstract.ml $(wildcard Abstract_tests.ml) $(SOURCES) $(RUN_SOURCES) $(TEST_MAIN) $(X86_SOURCES) $(ASSEMBLY_SOURCES) $(PAIRED_TEST_SOURCES) $(STATE_TEXT_SOURCES)
+.depend: Makefile $(ABSTRACT_SOURCES) RunSynthesizeX86_abstract.ml $(wildcard Abstract_tests.ml State_text_variables_abstract_tests.ml) $(SOURCES) $(RUN_SOURCES) $(TEST_MAIN) $(X86_SOURCES) $(ASSEMBLY_SOURCES) $(PAIRED_TEST_SOURCES) $(STATE_TEXT_SOURCES)
 	$(OCAMLDEP) $(PXFLAGS) *.ml > .depend
 
 $(TOPFILE): $(SOURCES:.ml=.cmx) $(TEST_MAIN:.ml=.cmx)
@@ -54,7 +57,7 @@ $(TOPFILE).byte: $(SOURCES:.ml=.cmo) $(TEST_MAIN:.ml=.cmo)
 	$(OCAMLC) -o $(TOPFILE).byte $(BFLAGS) $(LIBS) -linkpkg $^
 
 clean:
-	rm -Rf *.cmi *.cmo *.cmx *.annot *.o *.opt *.byte *~ .depend RunBytecode Top X86 RunAssembly RunPaired RunSynthesizeX86 RunSynthesizeX86_abstract AbstractTests PairedExecutionTests
+	rm -Rf *.cmi *.cmo *.cmx *.annot *.o *.opt *.byte *~ .depend RunBytecode Top X86 RunAssembly RunPaired RunSynthesizeX86 RunSynthesizeX86_abstract AbstractTests PairedSMAbstractTests PairedExecutionTests
 
 -include .depend
 # generic rules
