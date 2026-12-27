@@ -1,0 +1,15 @@
+=== before SM instruction 0: BINOP ("+") ===
+SM:
+(sm-state-v1 (frames ()) (stack ((int (((1) 1))) (int (((0) 1))))) (globals ())
+ (environment (loc (arguments ()) (locals ()) (closure none))) (inputs ())
+ (outputs ()) (store ()) (next-id 0))
+X86:
+(x86-state-v1 (registers ((rax (((0) 1))) (rdi (((1) 1))))) (stack ()) (globals ()) (inputs ()) (outputs ()) (memory ()) (heap-top 0) (flags (zf false) (sf false) (of false) (cf false)))
+
+=== after SM instruction 0: BINOP ("+") ===
+SM:
+(sm-state-v1 (frames ()) (stack ((int (((0) 1) ((1) 1))))) (globals ())
+ (environment (loc (arguments ()) (locals ()) (closure none))) (inputs ())
+ (outputs ()) (store ()) (next-id 0))
+X86:
+(x86-state-v1 (registers ((rax (((0) 1) ((1) 1))) (rdi (((1) 1))))) (stack ()) (globals ()) (inputs ()) (outputs ()) (memory ()) (heap-top 0) (flags (zf false) (sf false) (of false) (cf false)))
