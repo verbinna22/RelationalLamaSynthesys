@@ -401,6 +401,14 @@ let rspOf state result = registerOf (Register.rSP ()) state result
 let rbpOf state result = registerOf (Register.rBP ()) state result
 let nargsOf state result = registerOf (Register.r11 ()) state result
 
+let boxInteger value result =
+  ocanren {
+    fresh doubled in
+      Word32.addo value value doubled &
+      Word32.addo doubled !(Word32.word 1) result &
+      Word32.normal_formo value
+  }
+
 module InterpError = struct
   @type ('number, 'text, 'name) error_a = InvalidMemoryAddress of 'number
     | InvalidStackIndex of 'number
@@ -559,6 +567,40 @@ let writeMem address object_ state result =
        result == InterpResult.Right
          (State.State (registers, stack, globals, inputs, outputs,
                        updatedMemory, heapTop, flags))}
+  }
+
+let stackPop state result =
+  let stackPointerRegister = Register.rSP () in
+  let rec deleteCell address cells updatedCells =
+    ocanren {
+      fresh cellAddress, cellValue, remainingCells, updatedRemaining, same in
+        cells == (cellAddress, cellValue) :: remainingCells &
+        Word32.eqo cellAddress address same &
+        {same == true & updatedCells == remainingCells |
+         same == false &
+         updatedCells == (cellAddress, cellValue) :: updatedRemaining &
+         deleteCell address remainingCells updatedRemaining}
+    }
+  in
+  ocanren {
+    fresh registers, stackCells, globals, inputs, outputs, memory, heapTop,
+          flags, stackPointer, found, cellAddress, value,
+          nextStackPointer, updatedRegisters, updatedStackCells in
+      state == State.State (registers, Stack.Stack stackCells, globals,
+                            inputs, outputs, memory, heapTop, flags) &
+      rspOf state stackPointer &
+      Std.List.lookupo (ProtoStd.matchesBinding Word32.eqo stackPointer)
+        stackCells found &
+      {found == None & result == InterpResult.Left InterpError.StackUnderflow |
+       found == Some (Std.pair cellAddress value) &
+       Word32.addo stackPointer !(Word32.word 8) nextStackPointer &
+       ProtoStd.insertBinding Std.eqo !(stackPointerRegister)
+         nextStackPointer registers updatedRegisters &
+       deleteCell stackPointer stackCells updatedStackCells &
+       result == InterpResult.Right
+         (Std.pair value (State.State
+           (updatedRegisters, Stack.Stack updatedStackCells, globals,
+            inputs, outputs, memory, heapTop, flags)))}
   }
 
 let stackAddress index state address =
