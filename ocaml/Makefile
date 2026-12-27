@@ -39,7 +39,7 @@ RunSynthesizeX86_abstract: Word32.cmx ProtoStd.cmx $(ABSTRACT_SOURCES:.ml=.cmx) 
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
 RunAbstractGeneration: Word32.cmx ProtoStd.cmx $(ABSTRACT_SOURCES:.ml=.cmx) AbstractGeneration.cmx RunAbstractGeneration.cmx
-	$(OCAMLOPT) -o $@ $(OFLAGS) -package unix -linkpkg $^
+	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
 AbstractTests: Word32.cmx ProtoStd.cmx $(ABSTRACT_SOURCES:.ml=.cmx) Abstract_tests.cmx
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
