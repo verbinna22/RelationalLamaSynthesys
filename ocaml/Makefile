@@ -38,16 +38,22 @@ RunSynthesizeX86: Word32.cmx Word32_tests.cmx ProtoStd.cmx SM_ocanren.cmx X86_oc
 RunSynthesizeX86_abstract: Word32.cmx ProtoStd.cmx $(ABSTRACT_SOURCES:.ml=.cmx) RunSynthesizeX86_abstract.cmx
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
+RunAbstractGeneration: Word32.cmx ProtoStd.cmx $(ABSTRACT_SOURCES:.ml=.cmx) AbstractGeneration.cmx RunAbstractGeneration.cmx
+	$(OCAMLOPT) -o $@ $(OFLAGS) -package unix -linkpkg $^
+
 AbstractTests: Word32.cmx ProtoStd.cmx $(ABSTRACT_SOURCES:.ml=.cmx) Abstract_tests.cmx
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
 PairedSMAbstractTests: Word32.cmx ProtoStd.cmx $(ABSTRACT_SOURCES:.ml=.cmx) State_text_variables_abstract_tests.cmx
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
+AbstractGenerationTests: Word32.cmx ProtoStd.cmx $(ABSTRACT_SOURCES:.ml=.cmx) AbstractGeneration.cmx AbstractGeneration_tests.cmx
+	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
+
 PairedExecutionTests: Word32.cmx Word32_tests.cmx ProtoStd.cmx SM_ocanren.cmx X86_ocanren.cmx StateEquivalence.cmx Bytecode_parser.cmx Assembly_parser.cmx PairedExecution.cmx $(PAIRED_TEST_SOURCES:.ml=.cmx)
 	$(OCAMLOPT) -o $@ $(OFLAGS) -linkpkg $^
 
-.depend: Makefile $(ABSTRACT_SOURCES) RunSynthesizeX86_abstract.ml $(wildcard Abstract_tests.ml State_text_variables_abstract_tests.ml) $(SOURCES) $(RUN_SOURCES) $(TEST_MAIN) $(X86_SOURCES) $(ASSEMBLY_SOURCES) $(PAIRED_TEST_SOURCES) $(STATE_TEXT_SOURCES)
+.depend: Makefile $(ABSTRACT_SOURCES) AbstractGeneration.ml RunAbstractGeneration.ml RunSynthesizeX86_abstract.ml $(wildcard Abstract_tests.ml AbstractGeneration_tests.ml State_text_variables_abstract_tests.ml) $(SOURCES) $(RUN_SOURCES) $(TEST_MAIN) $(X86_SOURCES) $(ASSEMBLY_SOURCES) $(PAIRED_TEST_SOURCES) $(STATE_TEXT_SOURCES)
 	$(OCAMLDEP) $(PXFLAGS) *.ml > .depend
 
 $(TOPFILE): $(SOURCES:.ml=.cmx) $(TEST_MAIN:.ml=.cmx)
@@ -57,7 +63,7 @@ $(TOPFILE).byte: $(SOURCES:.ml=.cmo) $(TEST_MAIN:.ml=.cmo)
 	$(OCAMLC) -o $(TOPFILE).byte $(BFLAGS) $(LIBS) -linkpkg $^
 
 clean:
-	rm -Rf *.cmi *.cmo *.cmx *.annot *.o *.opt *.byte *~ .depend RunBytecode Top X86 RunAssembly RunPaired RunSynthesizeX86 RunSynthesizeX86_abstract AbstractTests PairedSMAbstractTests PairedExecutionTests
+	rm -Rf *.cmi *.cmo *.cmx *.annot *.o *.opt *.byte *~ .depend RunBytecode Top X86 RunAssembly RunPaired RunSynthesizeX86 RunSynthesizeX86_abstract RunAbstractGeneration AbstractTests PairedSMAbstractTests AbstractGenerationTests PairedExecutionTests
 
 -include .depend
 # generic rules
